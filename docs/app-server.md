@@ -139,7 +139,7 @@ Distinguish offline simulation, real Herdr reporting, and completed model execut
 
 ### Live herdr-core certification
 
-From the source checkout, with authorization for a live Z.AI Coding Plan call, sign in to the Coding Plan in ZCode Desktop and put `hc` 0.1.20 on `PATH`. The baseline scenario uses `/Applications/ZCode.app` at the pinned minimum version or newer and explicitly selects `account:zai-individual-coding-plan/GLM-5.3` from the bundled catalog.
+From the source checkout, with authorization for a live Z.AI Coding Plan call, sign in to the Coding Plan in ZCode Desktop and put `hc` 0.1.20 on `PATH`. The baseline scenario uses `/Applications/ZCode.app` at the pinned minimum version or newer and explicitly selects its test model from the bundled catalog.
 
 ```sh
 ./dev npm run test:live-herdr-core

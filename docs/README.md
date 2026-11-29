@@ -7,7 +7,8 @@ This index maps the contributor and operational documentation for `herdr-zcode` 
 | Document | Responsibility |
 | --- | --- |
 | [README](../README.md) | End-user installation, everyday commands, model/reasoning selection, and troubleshooting. |
-| [Herdr operating guide](../HERDR.md) | Operating rules for coordinator, executor, and evaluator workflows inside Herdr. |
+| [Herdr operating guide](../HERDR.md) | Shared Herdr coordination, pane allocation, result review, and cleanup. |
+| [Executor skill](../skills/use-herdr-zcode/SKILL.md) | ZCode executor operation and recovery, including isolated Core use. |
 | [Global setup](../GLOBAL-SETUP.md) | Sharing Herdr operating guidance across repositories. |
 | [Development and architecture](app-server.md) | Module responsibilities, ZCode app-server wire protocol, lifecycle invariants, and offline/live test suites. |
 | [Toolchain management](toolchains.md) | `toolchains.env` declarations, `./dev` workflow, and explicit runtime upgrades. |
@@ -17,7 +18,7 @@ This index maps the contributor and operational documentation for `herdr-zcode` 
 
 ## Source-of-truth precedence
 
-Current source code and automated tests are authoritative for implemented runtime behavior. Canonical contributor documentation (`README.md`, `HERDR.md`, `docs/app-server.md`, `docs/toolchains.md`) documents supported behavior, structure, and verification workflows. The [roadmap](roadmap/README.md) alone owns delivery identity and status; neither TODO dossiers nor analysis reports create a second status authority.
+Current source code and automated tests are authoritative for implemented runtime behavior. The canonical documents above describe supported behavior, structure, and verification workflows. The [roadmap](roadmap/README.md) alone owns delivery identity and status; neither TODO dossiers nor analysis reports create a second status authority.
 
 When implemented behavior changes, update every affected test, package manifest (`package.json`), and canonical document in the same change instead of letting documentation drift.
 
@@ -35,7 +36,7 @@ The canonical roadmap path (`docs/roadmap/README.md`) is the identity namespace 
 A TODO dossier under `docs/todo/` is a temporary execution SOT for an adopted Epic:
 
 1. Adoption lists the dossier in [`docs/todo/README.md`](todo/README.md), identifies its owning Epic, and links it from [`docs/roadmap/README.md`](roadmap/README.md) as `Detailed SOT`.
-2. Before Epic closeout, promote durable behavior, module structure, CLI contracts, and verification guidance into canonical documents (`README.md`, `HERDR.md`, `docs/app-server.md`, `docs/toolchains.md`).
+2. Before Epic closeout, promote durable behavior, module structure, CLI contracts, and verification guidance into the relevant canonical documents.
 3. Closeout removes the temporary dossier and its [`docs/todo/README.md`](todo/README.md) entry, replaces `Detailed SOT` with `Canonical Outcomes` in [`docs/roadmap/README.md`](roadmap/README.md), and then marks the Epic `Completed` after explicit acceptance. Git history preserves the retired dossier.
 
 ## Documentation checks

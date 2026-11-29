@@ -1,6 +1,6 @@
 # Share Herdr rules across projects
 
-Use this setup if you want your coding agents to follow the same Herdr operating rules in every project. It is optional for running herdr-zcode.
+Use this setup to share Herdr operating rules across projects.
 
 ## Install the guide
 
@@ -16,7 +16,6 @@ For Codex, add this instruction to your active configuration directory's `AGENTS
 
 ```md
 Before operating Herdr in any project, read `/absolute/path/to/HERDR.md` and follow it.
-ZCode is executor-only. Use Codex, Claude, or Gemini as coordinator and evaluator.
 ```
 
 For Claude Code, add an import to `~/.claude/CLAUDE.md`:
@@ -31,4 +30,4 @@ For Gemini CLI, add the same import to `~/.gemini/GEMINI.md`. Other products nee
 
 Start a new agent session and confirm it reads the guide, including when started from a different project directory. Existing Herdr sessions do not need to be restarted.
 
-Global configuration, CLI installation, and runtime testing are separate operations. Only report a configuration as applied after checking the installed file and the agent's behavior.
+Check the installed guide and confirm the agent loads it before reporting the global configuration as applied.

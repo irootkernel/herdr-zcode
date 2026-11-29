@@ -2,6 +2,7 @@ node_modules/
 dist/
 *.tgz
 .DS_Store
+.omc/
 
 .gaori/*
 !.gaori/tester.yaml

@@ -34,6 +34,28 @@ The installed command uses the exact pinned nvm Node when available and otherwis
 
 The `export` command makes herdr-zcode available in this Terminal window. For new windows, you can use its full path, `"$HOME/.local/bin/herdr-zcode"`, or add the same `export` line to your shell's startup file (`~/.zshrc` for the default macOS shell).
 
+### Install the agent skill
+
+The source checkout provides `skills/use-herdr-zcode/` as a separate agent skill. Use the complete directory from the source revision that matches your CLI. Run the following commands from that checkout to install the skill under `~/.agents/skills/`.
+
+```sh
+(
+  set -eu
+  skill_source=skills/use-herdr-zcode
+  skill_destination="$HOME/.agents/skills/use-herdr-zcode"
+
+  test -f "$skill_source/SKILL.md"
+  mkdir -p "$HOME/.agents/skills"
+  mkdir "$skill_destination"
+  trap 'rm -rf -- "$skill_destination"' EXIT
+  cp -R "$skill_source/." "$skill_destination/"
+  diff -r "$skill_source" "$skill_destination"
+  trap - EXIT
+)
+```
+
+For an update, move the existing skill directory aside before running the commands. Keep that copy until the new installation succeeds. In a session that has loaded the skill, invoke `$use-herdr-zcode` for executor operations. Shared Herdr rules are managed through [global setup](GLOBAL-SETUP.md).
+
 ## Try your first task
 
 Create a practice folder and start herdr-zcode there:
@@ -47,7 +69,7 @@ herdr-zcode --cwd "$HOME/herdr-zcode-demo"
 
 `--runtime tui` explicitly selects the default interactive runtime. Runtime selection is explicit even inside a Herdr pane.
 
-Use `--runtime core` under herdr-core 0.1.20 (`hc`) to report state through OSC 7501. In that runtime, `SIGHUP` and `SIGTERM` stop the app-server without waiting for session shutdown RPCs. Add `--non-interactive` to expose startup failures through OSC status. See the [herdr-core operating guide](HERDR.md#herdr-core-0120).
+Use `--runtime core` under herdr-core 0.1.20 (`hc`) to report state through OSC 7501. In that runtime, `SIGHUP` and `SIGTERM` stop the app-server without waiting for session shutdown RPCs. Add `--non-interactive` to expose startup failures through OSC status. The [agent skill](#install-the-agent-skill) includes the Core operating procedure.
 
 In an isolated session, use `--auth-file <path>` to provide a projected Z.AI Coding Plan credential. Supply an owner-readable private JSON file. Add `--consume-auth-file` when the wrapper should remove that file before launching the app-server. Use a disposable copy for consumption. See [projected account authentication](docs/app-server.md#projected-account-authentication) for the file format and lifecycle.
 
@@ -136,7 +158,7 @@ In Herdr, run herdr-zcode in a shell pane assigned by your coordinator. ZCode ca
 
 Herdr receives `idle`, `working`, `blocked`, or `unknown` status. `idle` means ready for input; the task's result still needs review. The terminal also works outside Herdr.
 
-Herdr 0.9.5 requires pane commands to send input to custom agents. See the [Herdr operating guide](HERDR.md) for allocation, input, and cleanup, and [global setup](GLOBAL-SETUP.md) for sharing those rules across projects.
+Use the [agent skill](#install-the-agent-skill) for ZCode executor launch, input, and recovery. The [Herdr operating guide](HERDR.md) covers shared pane allocation, result review, and cleanup.
 
 ## Troubleshooting
 

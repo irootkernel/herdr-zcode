@@ -205,7 +205,7 @@ herdr-zcode --check-desktop --json [--app-bundle <path>]
 herdr-zcode prepare-isolated --out-dir <path> [--app-bundle <path>] [--json]
 The default runtime is tui. Noninteractive input treats slash lines as prompts and blocks on unexpected interaction by default.
 Modes use native ZCode semantics: plan, build (default), edit, guarded, yolo, auto. Only explicit --mode changes the default.
-A $level suffix on --model, such as GLM-5.3$high, overrides the model's advertised default reasoning level.
+A $level suffix on --model overrides the model's advertised default reasoning level.
 Interactive input accepts /help and /exit. EOF drains queued work. Ctrl-C stops active work; idle Ctrl-C quits.
 `);
     return 0;
