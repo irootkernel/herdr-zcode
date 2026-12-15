@@ -13,3 +13,6 @@ dist/
 !.gaori/tester/rules/*.yaml
 
 .sorage/
+
+/.mulgae/*
+!/.mulgae/config.yaml
