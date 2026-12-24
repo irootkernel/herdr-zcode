@@ -5,10 +5,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import test from 'node:test';
-import { inspectDesktop, readToolchains } from '../lib/toolchain.mjs';
+import { inspectDesktop, readToolchains } from '../../lib/toolchain.mjs';
+import { createTestScratch } from '../helpers/scratch.mjs';
 
 const exec = promisify(execFile);
-const source = fileURLToPath(new URL('../', import.meta.url));
+const source = fileURLToPath(new URL('../../', import.meta.url));
 const pins = readToolchains();
 const minimum = pins.ZCODE_APP_MIN_VERSION;
 const shell = value => "'" + value.replaceAll("'", "'\\''") + "'";
@@ -21,8 +22,7 @@ const catalog = { schemaVersion: 1, revision: 44, config: { modelConfigRules: {}
 } } };
 
 async function installFixture(t) {
-  const root = await realpath(await mkdtemp(join(process.env.TEST_TMP_ROOT || '/tmp', 'hz-desktop-check-')));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await createTestScratch(t, 'hz-desktop-check-');
   const home = join(root, 'empty-home');
   const packageDir = join(root, 'prefix/lib/node_modules/herdr-zcode');
   const bin = join(root, 'prefix/bin/herdr-zcode');

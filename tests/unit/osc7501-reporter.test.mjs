@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createStreamRedactor } from '../lib/desktop-account.mjs';
-import { createOsc7501Reporter, formatOsc7501 } from '../lib/osc7501-reporter.mjs';
+import { createStreamRedactor } from '../../lib/desktop-account.mjs';
+import { createOsc7501Reporter, formatOsc7501 } from '../../lib/osc7501-reporter.mjs';
 
 const osc = payload => `\x1b]7501;state=${payload}\x07`;
 

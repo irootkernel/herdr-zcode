@@ -1,36 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, symlink, rm, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, symlink, readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readToolchains } from '../lib/toolchain.mjs';
+import { readToolchains } from '../../lib/toolchain.mjs';
+import { createTestScratch } from '../helpers/scratch.mjs';
+
 const exec = promisify(execFile);
+const launcherSource = process.env.HERDR_ZCODE_TEST_INSTALLED_BINARY ||
+  fileURLToPath(new URL('../../bin/herdr-zcode', import.meta.url));
+
 test('npm-style executable symlink dispatches version/help without account access', async t => {
-  const root = await mkdtemp(join(process.env.TEST_TMP_ROOT || tmpdir(), 'hz-bin-test-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await createTestScratch(t, 'hz-bin-test-');
   const link = join(root, 'herdr-zcode');
-  await symlink(fileURLToPath(new URL('../bin/herdr-zcode', import.meta.url)), link);
+  await symlink(launcherSource, link);
   const env = { PATH: '/usr/bin:/bin', HOME: root, HERDR_ZCODE_APP_BUNDLE: join(root, 'missing-app'),
     NVM_DIR: dirname(dirname(dirname(dirname(dirname(process.execPath))))) };
   const version = await exec(link, ['--version'], { env, cwd: root, timeout: 4000 });
-  const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const metadata = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(version.stdout, `herdr-zcode ${metadata.version}\n`);
   const help = await exec(link, ['--help'], { env, cwd: root, timeout: 4000 });
   assert.match(help.stdout, /--prompt-file/);
 });
 
 test('standalone symlinks fall back to the selected embedded Node with scrubbed environment', async t => {
-  const root = await mkdtemp(join(process.env.TEST_TMP_ROOT || tmpdir(), 'hz-bin-embedded-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await createTestScratch(t, 'hz-bin-embedded-');
   const home = join(root, 'empty home'), decoys = join(root, 'decoys');
   const bundle = join(root, 'Custom ZCode.app'), executable = join(bundle, 'Contents/MacOS/ZCode');
   await Promise.all([mkdir(home), mkdir(decoys), mkdir(dirname(executable), { recursive: true })]);
   const directLink = join(root, 'direct');
   const link = join(root, 'herdr-zcode');
-  await symlink(fileURLToPath(new URL('../bin/herdr-zcode', import.meta.url)), directLink);
+  await symlink(launcherSource, directLink);
   await symlink('direct', link);
   const preload = join(root, 'embedded.mjs');
   await writeFile(preload, "Object.defineProperty(process.versions, 'electron', { value: '44.7.0' });\n");
@@ -45,7 +47,7 @@ test('standalone symlinks fall back to the selected embedded Node with scrubbed 
   const invalidBundle = join(root, 'missing-app');
   const env = { PATH: '/usr/bin:/bin', HOME: home, HERDR_ZCODE_APP_BUNDLE: bundle,
     NODE_OPTIONS: '--this-would-fail-node', NODE_PATH: join(root, 'foreign-modules') };
-  const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const metadata = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   const version = await exec(link, ['--app-bundle', invalidBundle, '--app-bundle', './Custom ZCode.app', '--version'],
     { env: { ...env, PATH: `${decoys}:/usr/bin:/bin`, HERDR_ZCODE_APP_BUNDLE: invalidBundle }, cwd: root });
   assert.equal(version.stdout, `herdr-zcode ${metadata.version}\n`);

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createHerdrReporter } from '../lib/herdr-reporter.mjs';
+import { createHerdrReporter } from '../../lib/herdr-reporter.mjs';
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(check) {
@@ -23,7 +23,7 @@ function fixture(t, config = {}) {
   // grants scratch writes in the system temporary directory by default.
   const directory = mkdtempSync(join(process.env.TEST_TMP_ROOT || tmpdir(), 'herdr-reporter-'));
   const binary = join(directory, 'fake herdr reporter.mjs');
-  copyFileSync(fileURLToPath(new URL('./fixtures/fake-herdr-reporter.mjs', import.meta.url)), binary);
+  copyFileSync(fileURLToPath(new URL('../fixtures/fake-herdr-reporter.mjs', import.meta.url)), binary);
   chmodSync(binary, 0o755);
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('HERDR_')));
   Object.assign(env, {
@@ -42,7 +42,8 @@ function fixture(t, config = {}) {
     for (const { pid } of calls()) {
       assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, `reporter process ${pid} leaked`);
     }
-    rmSync(directory, { recursive: true, force: true });
+    if (t.passed === false) console.error(`herdr-zcode: preserved failed test scratch at ${directory}`);
+    else rmSync(directory, { recursive: true, force: true });
   });
   return { directory, env, control, trace, calls,
     create(timing = {}, overrides) {
@@ -300,7 +301,7 @@ test('missing executable and synchronous spawn errors fail open without unhandle
 
 test('reporting failure preserves caller exit code and stdout, then exits without leaked handles', async t => {
   const f = fixture(t, { fail: true, release: { hang: true } });
-  const moduleUrl = new URL('../lib/herdr-reporter.mjs', import.meta.url).href;
+  const moduleUrl = new URL('../../lib/herdr-reporter.mjs', import.meta.url).href;
   const child = spawn(process.execPath, ['--input-type=module', '-e', `
     import { createHerdrReporter } from ${JSON.stringify(moduleUrl)};
     const reporter = createHerdrReporter({ timing: { timeoutMs: 300, retryBaseMs: 10000 } });

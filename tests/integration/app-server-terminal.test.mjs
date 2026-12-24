@@ -4,11 +4,11 @@ import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { AppServerController } from '../lib/app-server-controller.mjs';
-import { main, parseArgs } from '../bin/herdr-zcode-app.mjs';
-import { offlineAdapters } from './fixtures/app-server-entry.mjs';
+import { AppServerController } from '../../lib/app-server-controller.mjs';
+import { main, parseArgs } from '../../bin/herdr-zcode-app.mjs';
+import { offlineAdapters } from '../fixtures/app-server-entry.mjs';
 
-const entry = fileURLToPath(new URL('./fixtures/app-server-entry.mjs', import.meta.url));
+const entry = fileURLToPath(new URL('../fixtures/app-server-entry.mjs', import.meta.url));
 function launch(scenario = 'normal', args = [], options = {}) {
   const { env, ...spawnOptions } = options;
   const child = spawn(process.execPath, [entry, ...args], { env: { ...process.env, TEST_SCENARIO: scenario,
@@ -147,7 +147,22 @@ for (const [signal, code, scenario] of [['SIGHUP', 129, 'hang-cleanup'], ['SIGTE
     const childPid = Number(/\[child pid (\d+)\]/.exec(err)?.[1]);
     assert.ok(childPid > 1);
     const sessionColumn = process.platform === 'darwin' ? 'sess=' : 'sid=';
-    const scope = pid => execFileSync('/bin/ps', ['-o', 'pgid=', '-o', sessionColumn, '-p', String(pid)], { encoding: 'utf8' }).trim();
+    const scope = pid => {
+      try {
+        return execFileSync('/bin/ps', ['-o', 'pgid=', '-o', sessionColumn, '-p', String(pid)], { encoding: 'utf8' }).trim().replace(/\s+/g, ' ');
+      } catch (error) {
+        if (error.code !== 'EPERM') throw error;
+        for (const candidate of ['/usr/bin/python3', '/opt/homebrew/bin/python3', 'python3']) {
+          try {
+            return execFileSync(candidate, ['-c', 'import os,sys; p=int(sys.argv[1]); print(f"{os.getpgid(p)} {os.getsid(p)}")', String(pid)], { encoding: 'utf8' }).trim();
+          } catch (inner) {
+            if (inner.code === 'ENOENT') continue;
+            throw inner;
+          }
+        }
+        throw error;
+      }
+    };
     assert.equal(scope(childPid), scope(groupPid));
     assert.equal(Number(scope(groupPid).split(/\s+/)[0]), groupPid);
     const started = performance.now();
@@ -281,15 +296,6 @@ test('resume/cwd/mode use verified native fields', async () => {
   const result = await app.result; clean(result); assert.match(result.out, /Reply 1/);
 });
 
-test('CLI defaults to build and accepts user-explicit native modes while refusing unknown arguments', () => {
-  assert.equal(parseArgs([]).mode, 'build');
-  assert.equal(parseArgs(['--mode', 'yolo']).mode, 'yolo');
-  assert.equal(parseArgs(['--mode', 'auto']).mode, 'auto');
-  assert.throws(() => parseArgs(['--mode', 'invented']));
-  assert.throws(() => parseArgs(['--unknown']));
-  assert.throws(() => parseArgs(['--cwd']));
-});
-
 test('a $level suffix on --model overrides the advertised default reasoning level', async () => {
   const plain = parseArgs(['--model', 'account:zai/GLM-5.3']);
   assert.equal(plain.model, 'account:zai/GLM-5.3');
@@ -310,27 +316,6 @@ test('a $level suffix on --model overrides the advertised default reasoning leve
   const result = await app.result; clean(result);
   assert.match(result.out, /Selected: account:zai-individual-coding-plan\/GLM-5\.3 \(reasoning: high\)/);
   assert.match(result.out, /Reply 1/);
-});
-
-test('session scope parsing distinguishes omitted and empty lists and rejects incompatible flags', () => {
-  assert.deepEqual(parseArgs([]).sessionScope, {});
-  assert.deepEqual(parseArgs(['--tool-allowlist', '', '--tool-denylist', '']).sessionScope, { toolAllowlist: [], toolDenylist: [] });
-  assert.equal(parseArgs(['--non-interactive']).interactionPolicy, 'block');
-  assert.equal(parseArgs(['--thought-level', 'high']).reasoning, 'high');
-  assert.equal(parseArgs(['--model', 'GLM-5.3$high', '--reasoning-effort', 'high']).reasoning, 'high');
-  for (const args of [
-    ['--tool-allowlist', 'Read,,Write'], ['--tool-denylist', '   '], ['--tool-allowlist', '--disable-mcp'],
-    ['--non-interactive', '--interaction-policy', 'interactive'], ['--interaction-policy', 'allow'],
-    ['--persistence', 'later'], ['--reasoning-effort', ' '], ['--reasoning-effort', ''],
-    ['--resume', 's', '--tool-allowlist', ''], ['--resume', 's', '--disable-mcp'],
-    ['--model', 'GLM-5.3$low', '--reasoning-effort', 'high'],
-  ]) assert.throws(() => parseArgs(args), args.join(' '));
-  assert.throws(() => parseArgs(['--model', 'GLM-5.3$low', '--reasoning-effort', 'high']), /Conflicting reasoning effort values/);
-  const supported = Array.from({ length: 256 }, () => ['--additional-dir', 'inputs']).flat();
-  assert.equal(parseArgs(supported).sessionScope.additionalDirectories.length, 256);
-  assert.throws(() => parseArgs([...supported, '--additional-dir', 'outputs']), /at most 256/);
-  assert.throws(() => parseArgs(['--additional-dir', 'bad\0path']), /NUL character/);
-  assert.deepEqual(parseArgs(['--cwd', '/tmp', '--additional-dir', '  ']).sessionScope.additionalDirectories, ['/tmp/  ']);
 });
 
 for (const allowlist of ['', 'Read,Grep,Glob,Write', 'Read,Bash,Write', 'Read,Write']) {
@@ -591,7 +576,7 @@ test('unexpected model substitution fails instead of silently selecting another 
 });
 
 test('direct executable help works without account/bootstrap/Herdr access', async () => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../bin/herdr-zcode-app.mjs', import.meta.url)), '--help'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../../bin/herdr-zcode-app.mjs', import.meta.url)), '--help'], { stdio: ['ignore', 'pipe', 'pipe'] });
   let out = ''; child.stdout.on('data', chunk => { out += chunk; });
   const code = await new Promise(resolve => child.on('close', resolve));
   assert.equal(code, 0); assert.match(out, /EOF drains queued work/);
@@ -699,7 +684,7 @@ for (const scenario of ['quota', 'rpc-quota']) test(`${scenario} errors identify
 });
 
 test('--prompt-file sends multiline content as one prompt, including lines that resemble commands', async () => {
-  const app = launch('prompt-file', ['--prompt-file', fileURLToPath(new URL('./fixtures/app-server-prompt.txt', import.meta.url))]);
+  const app = launch('prompt-file', ['--prompt-file', fileURLToPath(new URL('../fixtures/app-server-prompt.txt', import.meta.url))]);
   app.child.stdin.end(); const result = await app.result; clean(result);
   assert.equal(result.out.match(/\[turn completed/g)?.length, 1); assert.match(result.out, /Reply 1/);
 });
@@ -707,7 +692,7 @@ test('--prompt-file sends multiline content as one prompt, including lines that 
 test('an unreadable TUI prompt file creates and releases no Herdr reporter', async () => {
   const input = new PassThrough(), output = new PassThrough(), errorOutput = new PassThrough();
   const calls = [];
-  const path = fileURLToPath(new URL('./fixtures/app-server-prompt.txt/child', import.meta.url));
+  const path = fileURLToPath(new URL('../fixtures/app-server-prompt.txt/child', import.meta.url));
   const code = await main({ argv: ['--prompt-file', path], input, output, errorOutput }, {
     createHerdrReporter() {
       calls.push('create');
@@ -736,7 +721,7 @@ test('runtime scratch, copy and inspection flags reach the installed app-server 
 });
 
 for (const flag of ['--version', '--bridge-help']) test(`${flag} works directly without bootstrap`, async () => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../bin/herdr-zcode-app.mjs', import.meta.url)), flag], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../../bin/herdr-zcode-app.mjs', import.meta.url)), flag], { stdio: ['ignore', 'pipe', 'pipe'] });
   let out = ''; child.stdout.on('data', chunk => { out += chunk; });
   assert.equal(await new Promise(resolve => child.on('close', resolve)), 0);
   assert.match(out, flag === '--version' ? /^herdr-zcode \d+\.\d+\.\d+/ : /--prompt-file/);

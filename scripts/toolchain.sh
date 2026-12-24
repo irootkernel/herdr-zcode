@@ -6,8 +6,12 @@ command_name=${1:-help}
 [ "$#" -eq 0 ] || shift
 case "$command_name" in
   help|--help|-h)
-    printf '%s\n' 'Usage: ./dev <command> [arguments]' 'setup                 Prepare pinned npm (requires the exact Node installed through nvm)' 'doctor [--desktop]    Show declared/actual versions and executable paths' 'run [CLI arguments]   Start herdr-zcode' 'test                  Run offline tests' 'pack                  Create a distribution in dist/' 'install [--prefix P]  Install a standalone copy (default: ~/.local)' 'node [arguments]      Run pinned Node' 'npm [arguments]       Run pinned npm; live tests require an explicit npm run test:live-* command' 'Upgrade: edit toolchains.env, install the declared Node if missing, then setup, doctor and test.'
+    printf '%s\n' 'Usage: ./dev <command> [arguments]' 'setup                 Prepare pinned npm (requires the exact Node installed through nvm)' 'doctor [--desktop]    Show declared/actual versions and executable paths' 'run [CLI arguments]   Start herdr-zcode' 'install [--prefix P]  Install a standalone copy (default: ~/.local)' 'node [arguments]      Run pinned Node' 'npm [arguments]       Run pinned npm; live tests require an explicit npm run test:live-* command' 'Verification & packaging: run make test, make test-deploy, make test-release, or make release.' 'Upgrade: edit toolchains.env, install the declared Node if missing, then run ./dev setup, ./dev doctor, and make test.'
     exit 0 ;;
+  test)
+    fail 'Command "test" was replaced by "make test".' ;;
+  pack)
+    fail 'Command "pack" was replaced by "make release".' ;;
 esac
 [ -f "$root/toolchains.env" ] || fail 'Missing toolchains.env'
 seen=' '

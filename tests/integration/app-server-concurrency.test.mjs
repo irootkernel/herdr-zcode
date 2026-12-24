@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-const entry = fileURLToPath(new URL('./fixtures/app-server-entry.mjs', import.meta.url));
+const entry = fileURLToPath(new URL('../fixtures/app-server-entry.mjs', import.meta.url));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function launch(t, scenario) {
   const child = spawn(process.execPath, [entry], { env: { ...process.env, TEST_SCENARIO: scenario }, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -29,9 +29,6 @@ function launch(t, scenario) {
 }
 
 test('two coordinators with two app-server executors each isolate same request IDs, turns and shutdown', async t => {
-  // Each process gets its own actual child fake-server and transport. All four
-  // deliberately reuse identical protocol session/request IDs, like independent
-  // Herdr servers may reuse pane IDs; no global singleton can own their state.
   const a1 = launch(t, 'permissions'), a2 = launch(t, 'normal');
   const b1 = launch(t, 'permissions'), b2 = launch(t, 'normal');
   const all = [a1, a2, b1, b2];

@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { main, parseArgs } from '../bin/herdr-zcode-app.mjs';
-import { AppServerController } from '../lib/app-server-controller.mjs';
-import { classifyFailure } from '../lib/error-classification.mjs';
-import { createRuntimeProfile } from '../lib/runtime-profile.mjs';
+import { main, parseArgs } from '../../bin/herdr-zcode-app.mjs';
+import { AppServerController } from '../../lib/app-server-controller.mjs';
+import { classifyFailure } from '../../lib/error-classification.mjs';
+import { createRuntimeProfile } from '../../lib/runtime-profile.mjs';
 
 test('runtime selection defaults to tui, accepts core, and rejects missing or invalid values', async () => {
   assert.equal(parseArgs([]).runtime, 'tui');

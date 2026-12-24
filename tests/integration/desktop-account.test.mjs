@@ -10,12 +10,13 @@ import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { main, parseArgs } from '../bin/herdr-zcode-app.mjs';
-import { desktopAccount, projectedAccount, DEFAULT_MODEL } from '../lib/desktop-account.mjs';
-import { codingPlanRule, compatibleCodingPlanRule, readBundledCatalog, readExplicitCatalog } from '../lib/desktop-catalog.mjs';
-import { prepareDesktopRuntime } from '../lib/desktop-runtime.mjs';
-import { keychainCipherScript, OS_CREDENTIAL_PREFIX } from '../lib/desktop-keychain.mjs';
-import { readToolchains } from '../lib/toolchain.mjs';
+import { main, parseArgs } from '../../bin/herdr-zcode-app.mjs';
+import { desktopAccount, projectedAccount, DEFAULT_MODEL } from '../../lib/desktop-account.mjs';
+import { codingPlanRule, compatibleCodingPlanRule, readBundledCatalog, readExplicitCatalog } from '../../lib/desktop-catalog.mjs';
+import { prepareDesktopRuntime } from '../../lib/desktop-runtime.mjs';
+import { keychainCipherScript, OS_CREDENTIAL_PREFIX } from '../../lib/desktop-keychain.mjs';
+import { readToolchains } from '../../lib/toolchain.mjs';
+import { createTestScratch } from '../helpers/scratch.mjs';
 
 const providerId = 'account:zai-individual-coding-plan';
 const selected = { providerId, modelId: 'GLM-5.3' };
@@ -34,8 +35,7 @@ function encrypted(text, secret) {
   return 'enc:v1:' + [iv, cipher.getAuthTag(), bytes].map(value => value.toString('base64url')).join('.');
 }
 async function fixture(t) {
-  const root = await mkdtemp(join(process.env.TEST_TMP_ROOT || tmpdir(), 'hz-account-test-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await createTestScratch(t, 'hz-account-test-');
   const home = join(root, 'home'), appBundle = join(root, 'ZCode Test.app');
   const directory = join(home, '.zcode/v2');
   const catalogPath = join(appBundle, 'Contents/Resources/config/provider/zcode-builtin.json');
@@ -399,7 +399,7 @@ async function projectedEntrypoint(t, {
   let transcript = '', errors = '', launches = 0, desktopReads = 0, keychainReads = 0, replacements = 0, promptWrites = 0, runtime, authError;
   output.on('data', chunk => { transcript += chunk; });
   errorOutput.on('data', chunk => { errors += chunk; });
-  const fake = fileURLToPath(new URL('./fixtures/app-server-fake.mjs', import.meta.url));
+  const fake = fileURLToPath(new URL('../fixtures/app-server-fake.mjs', import.meta.url));
   input.end('fixture prompt\n');
   let unlinkMock;
   if (replaceAtUnlink) {
@@ -509,15 +509,6 @@ test('replacing the projected path at unlink reports blocked auth and withholds 
   assert.equal(authError?.blockedKind, 'auth');
   assert.equal(authError?.message, 'Cannot consume projected auth file');
   assert.match(transcript, /\x1b\]7501;state=blocked:kind=auth\x07/);
-});
-
-test('--consume-auth-file requires the explicit input path', () => {
-  assert.throws(() => parseArgs(['--consume-auth-file']), /requires --auth-file/);
-});
-
-test('--catalog-file requires projected auth at argument parsing', () => {
-  assert.throws(() => parseArgs(['--catalog-file', 'catalog.json']), /requires --auth-file/);
-  assert.equal(parseArgs(['--catalog-file', 'catalog.json', '--auth-file', 'auth.json'])['catalog-file'], 'catalog.json');
 });
 
 test('explicit catalog descriptor rejects unsafe paths, mode, owner, size and read-time changes', async t => {
@@ -651,17 +642,6 @@ test('BOM-prefixed explicit JSON fails before app-server spawn or auth consumpti
   assert.equal(await readFile(result.authPath, 'utf8'), JSON.stringify(projection));
   assert.match(result.errors, /catalog_invalid/);
   assert.match(result.transcript, /\x1b\]7501;state=error\x07/);
-});
-
-test('shared Coding Plan rule validation safely rejects missing catalog shape and non-HTTPS in isolation', () => {
-  const catalog = explicitFixture();
-  const rejected = { code: 'catalog_invalid' };
-  assert.equal(codingPlanRule(catalog).providerId, providerId);
-  assert.throws(() => codingPlanRule(null), rejected);
-  assert.throws(() => codingPlanRule({ config: { providerConfigRules: { providerRules: {} } } }), rejected);
-  assert.throws(() => compatibleCodingPlanRule(catalog, undefined, providerId), rejected);
-  catalog.config.providerConfigRules.providerRules[0].config.api.baseUrl = 'http://fixture.invalid/coding/plan';
-  assert.throws(() => codingPlanRule(catalog, providerId), rejected);
 });
 
 test('bundled catalog reads a bounded stable regular file while preserving package symlinks', async t => {

@@ -1,4 +1,4 @@
-import { readFile, mkdir, mkdtemp, writeFile, cp, rm, rename } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile, cp, rm, rename } from 'node:fs/promises';
 import { realpathSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,12 +70,9 @@ try {
     case 'npm': checkNpm(); execute(process.execPath, [npm, ...args]); break;
     case 'npx': checkNpm(); execute(process.execPath, [join(cache, 'package/bin/npx-cli.js'), ...args]); break;
     case 'test':
-      if (args.length) throw new Error('Usage: ./dev test');
-      checkNpm(); execute(process.execPath, [npm, 'test']); break;
+      throw new Error('Command "test" was replaced by "make test".');
     case 'pack':
-      if (args.length) throw new Error('Usage: ./dev pack');
-      checkNpm(); await mkdir(join(project, 'dist'), { recursive: true });
-      execute(process.execPath, [npm, 'pack', '--ignore-scripts=false', '--pack-destination', join(project, 'dist')]); break;
+      throw new Error('Command "pack" was replaced by "make release".');
     case 'install': {
       if (args.length && (args.length !== 2 || args[0] !== '--prefix' || !args[1])) throw new Error('Usage: ./dev install [--prefix path]');
       checkNpm(); execute(process.execPath, [npm, 'install', '--global', '--prefix', args[1] || join(process.env.HOME, '.local'), '--install-links', project]); break;

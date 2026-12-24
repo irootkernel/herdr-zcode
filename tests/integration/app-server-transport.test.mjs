@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough, Writable } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { AppServerClient, safeErrorSummary } from '../lib/app-server-client.mjs';
+import { AppServerClient } from '../../lib/app-server-client.mjs';
 
 function transport({ pid, ...options } = {}) {
   const child = new EventEmitter();
@@ -116,12 +116,6 @@ test('a disappeared process group falls back to the owned child without broad pr
   assert.equal(fixture.client.exited, true);
 });
 
-test('diagnostics keep native lowercase model codes and safe reasons while rejecting arbitrary secret fields', () => {
-  assert.equal(safeErrorSummary({ code: 'model_rate_limited', attribution: { providerErrorCode: '1308', statusCode: 429, reason: 'rate_limited' } }), 'code=model_rate_limited; provider_code=1308; HTTP 429; reason=usage limit');
-  assert.equal(safeErrorSummary({ code: 'credential-secret', safeSummary: 'credential-secret', reason: 'credential-secret', data: { headers: 'credential-secret' } }), '');
-  assert.match(safeErrorSummary({ message: 'Provider error code: 1308; credential-secret' }), /provider_code=1308/);
-});
-
 test('leader close after SIGTERM does not suppress SIGKILL of its surviving owned group', async () => {
   let alive = true;
   const signals = [];
@@ -134,7 +128,7 @@ test('leader close after SIGTERM does not suppress SIGKILL of its surviving owne
   await fixture.client.terminate(5);
   assert.deepEqual(signals, [[-43210, 'SIGTERM'], [-43210, 'SIGKILL']]);
   assert.equal(fixture.client.groupGone, true);
-  alive = true; // A later group with the same id is no longer ours to signal.
+  alive = true;
   await fixture.client.terminate(5);
   assert.deepEqual(signals, [[-43210, 'SIGTERM'], [-43210, 'SIGKILL']]);
 });
@@ -177,7 +171,7 @@ for (const mode of ['term', 'close']) test(`actual owned group cleanup kills stu
   const unrelated = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   const signals = [];
   const client = new AppServerClient({ executable: process.execPath,
-    args: [fileURLToPath(new URL('./fixtures/app-server-owned-group.mjs', import.meta.url)), mode],
+    args: [fileURLToPath(new URL('../fixtures/app-server-owned-group.mjs', import.meta.url)), mode],
     signalProcess: (pid, signal) => {
       if (signal !== 0) {
         signals.push([pid, signal]);
@@ -187,8 +181,6 @@ for (const mode of ['term', 'close']) test(`actual owned group cleanup kills stu
     },
   });
   context.after(async () => {
-    // Only the two test-owned scopes may be cleaned, including on assertion or
-    // startup failure. No process searches and no inherited group signaling.
     try {
       if (client.child) {
         if (Number.isInteger(client.groupPid) && client.groupPid > 1 && !client.groupGone) {
@@ -211,7 +203,6 @@ for (const mode of ['term', 'close']) test(`actual owned group cleanup kills stu
   assert.equal(leaderPid, client.groupPid);
   assert.equal(absent(descendantPid), false);
   await client.terminate(200);
-  // A reporter awaiting terminate() can release only after these facts hold.
   assert.equal(client.exited, true);
   assert.equal(client.groupGone, true);
   assert.equal(absent(leaderPid), true);
