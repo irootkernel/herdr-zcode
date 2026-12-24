@@ -184,7 +184,7 @@ function verifyMakefile(repoRoot) {
       if (/^\s*-/.test(line) || /\|\|\s*true\b/.test(line)) {
         throw new Error(`Makefile target ${name} suppresses errors in recipe: ${line}`);
       }
-      if (/(?:^|[\s;&|()])gaori(?:\s|$)/.test(line)) {
+      if (/(?:^|[\s;&|()@+-])(?:\S*\/)?gaori(?:\s|$)/.test(line)) {
         throw new Error(`Makefile target ${name} must not invoke gaori inside Make recipes`);
       }
     }
@@ -242,7 +242,7 @@ function verifyStageBijection(repoRoot) {
   if (orphanRootTests.length > 0) {
     throw new Error(`Orphan root test files violate stage bijection: ${orphanRootTests.join(', ')}`);
   }
-  for (const requiredLayer of ['unit', 'integration', 'e2e']) {
+  for (const requiredLayer of ['unit', 'integration', 'e2e', 'deploy', 'release']) {
     const dir = join(testsRoot, requiredLayer);
     if (!existsSync(dir) || !lstatSync(dir).isDirectory()) {
       throw new Error(`Missing test layer directory: tests/${requiredLayer}`);

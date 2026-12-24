@@ -29,19 +29,20 @@ test-e2e:
 	@./scripts/toolchain.sh node --test tests/e2e/*.test.mjs
 
 test-deploy:
-	@echo "herdr-zcode: test-deploy suite is scheduled for TASK-011" >&2; exit 1
+	@./scripts/toolchain.sh node --test tests/deploy/*.test.mjs
 
 test-release:
-	@echo "herdr-zcode: test-release suite is scheduled for TASK-011" >&2; exit 1
+	@./scripts/toolchain.sh node --test tests/release/*.test.mjs
 
 release-preflight:
-	@echo "herdr-zcode: release-preflight is scheduled for TASK-011" >&2; exit 1
+	@./scripts/toolchain.sh node scripts/release-pack.mjs --preflight
 
 release:
 	@$(MAKE) --no-print-directory release-preflight
 	@$(MAKE) --no-print-directory test
 	@$(MAKE) --no-print-directory test-deploy
 	@$(MAKE) --no-print-directory test-release
+	@./scripts/toolchain.sh node scripts/release-pack.mjs --release-dir "$(RELEASE_DIR)"
 
 setup:
 	@./dev setup
