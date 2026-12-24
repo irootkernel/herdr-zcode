@@ -6,6 +6,7 @@ This directory holds temporary execution source-of-truth (SOT) dossiers for adop
 
 | Epic | Execution dossier |
 | --- | --- |
+| [EPIC-003](../roadmap/README.md#epic-003-adopt-aquarium-test-contract-v2-make-owned-three-tier-verification-and-gaori-outer-layer-orchestration) | [TODO-TEST-CONTRACT-V2-MIGRATION.md](TODO-TEST-CONTRACT-V2-MIGRATION.md) |
 
 ## Lifecycle rule
 

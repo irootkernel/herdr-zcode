@@ -19,12 +19,15 @@ Epic status is independent of child Task status. Completing every member Task do
 | --- | --- | --- |
 | [EPIC-001](#epic-001-shared-core-herdr-core-runtime-and-mulgae-integration-support) | Completed | Add explicit `--runtime core` (`herdr-core 0.1.20` OSC 7501 + fast non-detached teardown) alongside default `--runtime tui` over a shared core, make `herdr-zcode` directly executable in isolated/sandboxed environments without `nvm`, and add sandbox auth projection, session tool scoping, non-interactive fail-closed handling, and independent reasoning effort control for Mulgae integration. |
 | [EPIC-002](#epic-002-isolated-zcode-desktop-companion-cli) | Completed | Enable GLM-5.4 with projected credentials and provide host preparation and offline compatibility checks so isolated callers can use ZCode without managing Desktop internals. |
+| [EPIC-003](#epic-003-adopt-aquarium-test-contract-v2-make-owned-three-tier-verification-and-gaori-outer-layer-orchestration) | Planned | Replace `./dev test` and `./dev pack` (`dist/`) with a root `.NOTPARALLEL:` `Makefile`, three disjoint verification tiers (`make test`, `make test-deploy`, `make test-release`), unified `make release` (`release/`), `TESTING.md` (`aquarium-test-contract/v2`), and outer-layer Gaori `v2` configuration while preserving the zero-dependency Node.js runtime. |
 
 ## Adopted execution order
 
 Execute `EPIC-001` Tasks sequentially in table order (`TASK-001` through `TASK-006`). Each Task after `TASK-001` depends on completion and verification of the preceding Task.
 
 `EPIC-002` builds on the completed `EPIC-001`. Execute `TASK-007`, then `TASK-008`, then `TASK-009`. Each Task after `TASK-007` depends on completion and verification of the preceding Task.
+
+`EPIC-003` builds on the completed `EPIC-001` and `EPIC-002`. Execute `TASK-010`, then `TASK-011`, then `TASK-012`, then `TASK-013`. Each Task after `TASK-010` depends on completion and verification of the preceding Task.
 
 `Planned` records an approved work definition; moving a Task or Epic to `In Progress`, `In Review`, or `Completed` requires implementation and recorded verification evidence. Release, npm packing/installation, commits, pushes, and downstream `mulgae` integration remain separate from individual Task completion.
 
@@ -88,3 +91,28 @@ Goal: support GLM-5.4 with projected credentials and make `herdr-zcode` responsi
 - [x] Durable outcomes are promoted into the canonical CLI, operations, architecture, and toolchain documents. Explicit Epic acceptance governs the status transition and dossier retirement.
 
 The verified producer is version `0.2.0` at `16e2647b396fa84c62086ae9766bacdf4fe334a6`. The archive SHA-256 is `9bca9ae6132e26b43c31c3329c287f98b375ee9905aca32eddb0521c21e53511`. The installed runtime fingerprint for Mulgae is `e23505b5eac11bac202461fad2c1882e61347edfc21c9e658a499510bc794111`. The disposable installation matched all 28 archived files and passed the CLI smoke checks. The installed candidate completed a real GLM-5.4 max turn with matching output, pre-prompt auth consumption, unchanged Desktop state, and all owned processes gone after cleanup.
+
+---
+
+## EPIC-003: Adopt Aquarium Test Contract v2, Make-Owned Three-Tier Verification, and Gaori Outer-Layer Orchestration
+
+Status: Planned
+
+Detailed SOT: [Aquarium Test Contract v2 migration dossier](../todo/TODO-TEST-CONTRACT-V2-MIGRATION.md).
+
+Goal: unify `herdr-zcode`'s verification and release packaging UX onto `Contract: aquarium-test-contract/v2` (`AQTEST-001` through `AQTEST-015`) with a root `.NOTPARALLEL:` `Makefile` (`make test`, `make test-deploy`, `make test-release`, and `make release` into `release/`), retire `./dev test`, `./dev pack`, and `dist/`, track outer-layer `.gaori/tester.yaml` (`version: 2`, 8 canonical commands), and preserve the zero-dependency Node.js standard-library runtime and `toolchains.env` pins.
+
+| Task | Status | Objective | Verification |
+| --- | --- | --- | --- |
+| TASK-010 | Planned | Introduce `.NOTPARALLEL:` root `Makefile` with `NO_NETWORK_ENV`, retire `./dev test` and `./dev pack` (`dist/` -> `/release/`), add failure-preserving `/tmp` scratch helper and read-only `verify-repo-hygiene.mjs`, and split the 12 existing offline test suites into `tests/{unit,integration,e2e}/` with 1-to-1 bijection and Seatbelt-compatible process-group inspection. | `make test` (`test-prepare` -> `test-unit` -> `test-int` -> `test-e2e`) passes with zero lost assertions; `./dev test` and `./dev pack` fail closed; `./dev doctor`, `./dev run`, and `bin/herdr-zcode` remain unbroken; `git status --porcelain` stays clean. |
+| TASK-011 | Planned | Implement dirty/staged-worktree-safe `make test-deploy` (disposable `/tmp` candidate snapshot, pinned `npm pack`, standalone `--prefix` install, 3-way `package.json` `files`/archive/install parity, SHA-256 runtime fingerprint, empty-`HOME` CLI smoke, and `AQTEST-014` negative mutation sentinels), `make test-release` (double-pack reproducibility and multi-session `core`/`tui` signal-storm soak), and `make release` (`release-preflight` + `scripts/release-pack.mjs` writing into `release/`). | `make test-deploy` passes on both clean and dirty worktrees; negative mutation sentinels fail closed; `make test-release` passes with zero orphan PIDs or scratch leaks; disposable clean-tree `make release` produces `.tgz`, `SHA256SUMS`, and `release-manifest.json` in `release/`. |
+| TASK-012 | Planned | Upgrade `.gaori/tester.yaml` (`version: 2`) to the 7 mandatory `v2` short command IDs (`full`, `prepare`, `unit`, `int`, `e2e`, `deploy`, `test-release`) plus `release` with `node-test`/`generic` parsers, valid timeout hierarchy, and secret redaction, and author root `TESTING.md` (`Contract: aquarium-test-contract/v2`, `Profile: make`, Master-approved `AQ-WAIVER-001` and `AQ-WAIVER-002`, and `AQTEST-015` traceability matrix). | `.gaori/tester.yaml` and `TESTING.md` pass `verify-repo-hygiene.mjs` structural checks, timeout-hierarchy checks, waiver completeness checks, and negative mutation sentinels. |
+| TASK-013 | Planned | Synchronize `AGENTS.md` (`<= 12,288` B), `README.md`, `docs/README.md`, `docs/toolchains.md`, and `docs/app-server.md` with Make/Gaori `v2` verification and `release/` packaging, verify all tiers end-to-end, and prepare `EPIC-003` closeout. | `make test`, `make test-deploy`, `make test-release`, and clean-tree `make release` pass with zero worktree residue; all Markdown relative links and `#heading-anchor` targets resolve; `git --no-pager diff --check` passes. |
+
+### Epic acceptance
+
+- [ ] Every member Task (`TASK-010` through `TASK-013`) is implemented and verified with recorded evidence.
+- [ ] Root `Makefile` owns `.NOTPARALLEL:` serial execution across `test` (`test-prepare` -> `test-unit` -> `test-int` -> `test-e2e`), `test-deploy`, `test-release`, and `release` (`release-preflight` -> `test` -> `test-deploy` -> `test-release` -> `release/`), and `./dev test`, `./dev pack`, and `dist/` are retired.
+- [ ] `./dev setup`, `./dev doctor [--desktop]`, `./dev install`, `./dev run`, and installed `bin/herdr-zcode` (`--runtime tui|core`, `--check-desktop --json`, `prepare-isolated`) preserve existing runtime behavior and `toolchains.env` pins without external package dependencies.
+- [ ] `TESTING.md` (`Contract: aquarium-test-contract/v2`, `Profile: make`, `AQ-WAIVER-001`, `AQ-WAIVER-002`, `AQTEST-015` traceability) and `.gaori/tester.yaml` (`version: 2`, 8 canonical IDs, timeout hierarchy, redaction) pass all structural and behavioral gates while leaving the Git worktree untracked-clean.
+- [ ] Durable outcomes are promoted into canonical documentation, and explicit Epic acceptance governs `Detailed SOT` retirement and `Completed` transition.
