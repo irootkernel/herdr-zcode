@@ -1,7 +1,56 @@
 version: 2
 commands:
-  test:
-    command: ["./dev", "test"]
-    tags: [offline, test]
+  full:
+    command: ["make", "test"]
+    tags: [full, make]
+    parser: generic
+    timeout_sec: 900
+  prepare:
+    command: ["make", "test-prepare"]
+    tags: [make, prepare]
+    parser: generic
+    timeout_sec: 120
+  unit:
+    command: ["make", "test-unit"]
+    tags: [unit]
+    parser: node-test
+    timeout_sec: 180
+  int:
+    command: ["make", "test-int"]
+    tags: [integration]
+    parser: node-test
+    timeout_sec: 300
+  e2e:
+    command: ["make", "test-e2e"]
+    tags: [e2e]
+    parser: node-test
+    timeout_sec: 300
+  deploy:
+    command: ["make", "test-deploy"]
+    tags: [deploy, make]
     parser: node-test
     timeout_sec: 600
+  test-release:
+    command: ["make", "test-release"]
+    tags: [release, test]
+    parser: node-test
+    timeout_sec: 900
+  release:
+    command: ["make", "release"]
+    tags: [release, package]
+    parser: generic
+    timeout_sec: 2700
+redaction:
+  patterns:
+    - name: credential-assignment
+      regex: '(?i)\b(authorization|api[_-]?key|token|secret|password)=\S+'
+      replace: '$1=<redacted>'
+    - name: bearer-token
+      regex: '(?i)(Bearer)\s+\S+'
+      replace: '$1 <redacted>'
+    - name: json-api-key
+      regex: '(?i)("apiKey"\s*:\s*)"[^"]+"'
+      replace: '$1"<redacted>"'
+    - name: zcode-credential-envelope
+      regex: '\benc:v[0-9]+(?::os:[0-9a-f]+)?:\S+'
+      replace: 'enc:<redacted>'

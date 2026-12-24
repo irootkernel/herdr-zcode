@@ -305,10 +305,8 @@ function parseSimpleGaoriYaml(content) {
   return { version, commands, redactionPatterns };
 }
 
-function verifyGaoriAndTestingIfEnrolled(repoRoot, makefileTargets) {
-  const testingPath = join(repoRoot, 'TESTING.md');
-  if (!existsSync(testingPath)) return;
-  assertRegularFile(repoRoot, 'TESTING.md');
+function verifyGaoriAndTesting(repoRoot, makefileTargets) {
+  const testingPath = assertRegularFile(repoRoot, 'TESTING.md');
   const testingContent = readFileSync(testingPath, 'utf8');
   let fence = '';
   const visible = [];
@@ -493,7 +491,7 @@ try {
   const targets = verifyMakefile(repoRoot);
   verifyGitignore(repoRoot);
   verifyStageBijection(repoRoot);
-  verifyGaoriAndTestingIfEnrolled(repoRoot, targets);
+  verifyGaoriAndTesting(repoRoot, targets);
   verifyMarkdownLinks(repoRoot);
   console.log('herdr-zcode: repository hygiene and structural contract verified');
 } catch (error) {

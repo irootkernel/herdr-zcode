@@ -107,8 +107,7 @@ async function createHygieneFixture(scratch, name) {
   await mkdir(dir, { recursive: true });
   await materializeCandidateSnapshot(repoRoot, dir);
   await mkdir(join(dir, '.gaori'), { recursive: true });
-  await writeFile(join(dir, 'TESTING.md'), validTestingDoc);
-  await writeFile(join(dir, '.gaori/tester.yaml'), validGaoriConfig);
+  await writeFile(join(dir, '.gaori/tester.yaml'), await readFile(join(repoRoot, '.gaori/tester.yaml'), 'utf8'));
   return dir;
 }
 
@@ -135,6 +134,12 @@ test('negative mutation sentinels fail closed across Makefile, .gitignore, packa
   await expectHygienePass(baseline);
 
   const mutations = [
+    ['missing TESTING.md', async dir => {
+      await rm(join(dir, 'TESTING.md'));
+    }, /Missing required file: TESTING\.md/],
+    ['missing .gaori/tester.yaml', async dir => {
+      await rm(join(dir, '.gaori/tester.yaml'));
+    }, /Missing required file: \.gaori\/tester\.yaml/],
     ['prohibited dist target', async dir => {
       const path = join(dir, 'Makefile');
       await writeFile(path, (await readFile(path, 'utf8')) + '\ndist:\n\t@echo legacy\n');
@@ -180,7 +185,7 @@ test('negative mutation sentinels fail closed across Makefile, .gitignore, packa
     }, /broken heading anchor/],
     ['legacy v1 contract marker in TESTING.md', async dir => {
       const path = join(dir, 'TESTING.md');
-      await writeFile(path, (await readFile(path, 'utf8')).replace('aquarium-test-contract/v2', 'aquarium-test-contract/v1'));
+      await writeFile(path, (await readFile(path, 'utf8')).replaceAll('aquarium-test-contract/v2', 'aquarium-test-contract/v1'));
     }, /Contract: aquarium-test-contract\/v2/],
     ['missing required heading in TESTING.md', async dir => {
       const path = join(dir, 'TESTING.md');
