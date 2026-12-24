@@ -19,7 +19,7 @@ Epic status is independent of child Task status. Completing every member Task do
 | --- | --- | --- |
 | [EPIC-001](#epic-001-shared-core-herdr-core-runtime-and-mulgae-integration-support) | Completed | Add explicit `--runtime core` (`herdr-core 0.1.20` OSC 7501 + fast non-detached teardown) alongside default `--runtime tui` over a shared core, make `herdr-zcode` directly executable in isolated/sandboxed environments without `nvm`, and add sandbox auth projection, session tool scoping, non-interactive fail-closed handling, and independent reasoning effort control for Mulgae integration. |
 | [EPIC-002](#epic-002-isolated-zcode-desktop-companion-cli) | Completed | Enable GLM-5.4 with projected credentials and provide host preparation and offline compatibility checks so isolated callers can use ZCode without managing Desktop internals. |
-| [EPIC-003](#epic-003-adopt-aquarium-test-contract-v2-make-owned-three-tier-verification-and-gaori-outer-layer-orchestration) | In Review | Replace `./dev test` and `./dev pack` (`dist/`) with a root `.NOTPARALLEL:` `Makefile`, three disjoint verification tiers (`make test`, `make test-deploy`, `make test-release`), unified `make release` (`release/`), `TESTING.md` (`aquarium-test-contract/v2`), and outer-layer Gaori `v2` configuration while preserving the zero-dependency Node.js runtime. |
+| [EPIC-003](#epic-003-adopt-aquarium-test-contract-v2-make-owned-three-tier-verification-and-gaori-outer-layer-orchestration) | Completed | Replace `./dev test` and `./dev pack` (`dist/`) with a root `.NOTPARALLEL:` `Makefile`, three disjoint verification tiers (`make test`, `make test-deploy`, `make test-release`), unified `make release` (`release/`), `TESTING.md` (`aquarium-test-contract/v2`), and outer-layer Gaori `v2` configuration while preserving the zero-dependency Node.js runtime. |
 
 ## Adopted execution order
 
@@ -96,9 +96,9 @@ The verified producer is version `0.2.0` at `16e2647b396fa84c62086ae9766bacdf4fe
 
 ## EPIC-003: Adopt Aquarium Test Contract v2, Make-Owned Three-Tier Verification, and Gaori Outer-Layer Orchestration
 
-Status: In Review
+Status: Completed
 
-Detailed SOT: [Aquarium Test Contract v2 migration dossier](../todo/TODO-TEST-CONTRACT-V2-MIGRATION.md).
+Canonical Outcomes: [Make targets](../../Makefile), [test contract and waivers](../../TESTING.md), [Gaori v2 runner mapping](../../.gaori/tester.yaml), [CLI and automation](../../README.md), [toolchain and standalone installation](../toolchains.md), and [app-server architecture and certification](../app-server.md).
 
 Goal: unify `herdr-zcode`'s verification and release packaging UX onto `Contract: aquarium-test-contract/v2` (`AQTEST-001` through `AQTEST-015`) with a root `.NOTPARALLEL:` `Makefile` (`make test`, `make test-deploy`, `make test-release`, and `make release` into `release/`), retire `./dev test`, `./dev pack`, and `dist/`, track outer-layer `.gaori/tester.yaml` (`version: 2`, 8 canonical commands), and preserve the zero-dependency Node.js standard-library runtime and `toolchains.env` pins.
 
@@ -115,4 +115,4 @@ Goal: unify `herdr-zcode`'s verification and release packaging UX onto `Contract
 - [x] Root `Makefile` owns `.NOTPARALLEL:` serial execution across `test` (`test-prepare` -> `test-unit` -> `test-int` -> `test-e2e`), `test-deploy`, `test-release`, and `release` (`release-preflight` -> `test` -> `test-deploy` -> `test-release` -> `release/`), and `./dev test`, `./dev pack`, and `dist/` are retired.
 - [x] `./dev setup`, `./dev doctor [--desktop]`, `./dev install`, `./dev run`, and installed `bin/herdr-zcode` (`--runtime tui|core`, `--check-desktop --json`, `prepare-isolated`) preserve existing runtime behavior and `toolchains.env` pins without external package dependencies.
 - [x] `TESTING.md` (`Contract: aquarium-test-contract/v2`, `Profile: make`, `AQ-WAIVER-001`, `AQ-WAIVER-002`, `AQTEST-015` traceability) and `.gaori/tester.yaml` (`version: 2`, 8 canonical IDs, timeout hierarchy, redaction) pass all structural and behavioral gates while leaving the Git worktree untracked-clean.
-- [ ] Durable outcomes are promoted into canonical documentation, and explicit Epic acceptance governs `Detailed SOT` retirement and `Completed` transition.
+- [x] Durable outcomes are promoted into canonical documentation, and explicit Epic acceptance governs `Detailed SOT` retirement and `Completed` transition.
