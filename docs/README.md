@@ -10,8 +10,9 @@ This index maps the contributor and operational documentation for `herdr-zcode` 
 | [Herdr operating guide](../HERDR.md) | Shared Herdr coordination, pane allocation, result review, and cleanup. |
 | [Executor skill](../skills/use-herdr-zcode/SKILL.md) | ZCode executor operation and recovery, including isolated Core use. |
 | [Global setup](../GLOBAL-SETUP.md) | Sharing Herdr operating guidance across repositories. |
+| [Testing contract](../TESTING.md) | `aquarium-test-contract/v2` stage mapping, three-tier `Makefile` and `make release` gates, outer-layer Gaori `v2` commands, E2E isolation, and approved waivers. |
 | [Development and architecture](app-server.md) | Module responsibilities, ZCode app-server wire protocol, lifecycle invariants, and offline/live test suites. |
-| [Toolchain management](toolchains.md) | `toolchains.env` declarations, `./dev` workflow, and explicit runtime upgrades. |
+| [Toolchain management](toolchains.md) | `toolchains.env` declarations, `./dev` toolchain bootstrap, `Makefile` verification/packaging entrypoints, and explicit runtime upgrades. |
 | [Roadmap](roadmap/README.md) | Canonical owner of Epic and Task IDs, execution order, dependencies, status, and Epic acceptance criteria. |
 | [Active TODO dossiers](todo/README.md) | Index of temporary execution source-of-truth (SOT) dossiers for adopted Epics. |
 | [Mulgae integration gap analysis (Korean)](mulgae-herdr-zcode-gap-analysis.md) | Original Korean diagnostic analysis comparing `herdr-zcode`, `mulgae`, `herdr-core 0.1.20`, and `ZCode.app 3.18.2`. |
@@ -41,4 +42,4 @@ A TODO dossier under `docs/todo/` is a temporary execution SOT for an adopted Ep
 
 ## Documentation checks
 
-For documentation-only changes, verify relative Markdown links and anchors, check `git diff --check`, and run `./dev test` to confirm the baseline offline suite remains untouched and passing.
+For documentation-only changes, verify relative Markdown links and anchors (`make test-prepare`), check `git --no-pager diff --check`, and run `make test` to confirm the baseline offline suite remains untouched and passing.

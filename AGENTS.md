@@ -66,7 +66,8 @@ Repository guidance for AI coding agents working in `herdr-zcode` (sole reposito
 - `docs/roadmap/README.md`: sole owner of Epic/Task IDs, order, dependencies, status, and Epic acceptance (`docs/todo/README.md`: temporary execution SOT dossiers).
 - `README.md`, `HERDR.md`, `GLOBAL-SETUP.md`, `skills/use-herdr-zcode/SKILL.md`: end-user usage, shared Herdr pane coordination, and paired executor skill.
 - `docs/app-server.md` & `docs/toolchains.md`: module architecture, ZCode wire protocol, lifecycle invariants, and `toolchains.env` (`NODE_VERSION`, `NPM_VERSION`, `ZCODE_APP_MIN_VERSION`).
-- Canonical entrypoints: `./dev setup`, `./dev doctor --desktop`, `./dev test` (also Gaori command `test` via `.gaori/tester.yaml`, parser `node-test`), `./dev pack`, `./dev install`.
+- `Makefile`, `TESTING.md`, and `.gaori/tester.yaml`: `Contract: aquarium-test-contract/v2` (`Profile: make`, `AQ-WAIVER-001`, `AQ-WAIVER-002`), three disjoint gates (`make test`, `make test-deploy`, `make test-release`), unified clean-tree `make release` (`release/`), and outer-layer Gaori `v2` commands (`full`, `prepare`, `unit`, `int`, `e2e`, `deploy`, `test-release`, `release` via `$use-gaori`).
+- Toolchain & install entrypoints: `./dev setup`, `./dev doctor --desktop`, `./dev run`, `./dev install` (`./dev test` and `./dev pack` are retired).
 
 ### Commit Messages
 
@@ -77,7 +78,7 @@ Repository guidance for AI coding agents working in `herdr-zcode` (sole reposito
 ### Project-Specific Operating Rules
 
 - Never run live test scripts (`test:live-account`, `test:live-herdr`, `test:live-herdr-core`, `test:live-reporter` — requiring `--authorize-live` or `--authorize-herdr`) without explicit authorization.
-- Respect pinned toolchains in `toolchains.env` through `./dev`; do not mutate global npm or silently upgrade declared Node/npm versions.
-- Keep `package.json` (`files` array), automated tests, and canonical docs synchronized whenever runtime behavior or packaged files change.
+- Respect pinned toolchains in `toolchains.env` through `./dev` and `scripts/toolchain.sh`; do not mutate global npm or silently upgrade declared Node/npm versions.
+- Keep `package.json` (`files` array), `Makefile`, `TESTING.md`, `.gaori/tester.yaml`, automated tests, and canonical docs synchronized whenever runtime behavior, test stages, or packaged files change.
 - Never print, log, or commit Keychain credentials, isolated `auth.json` projections, or `.mulgae/local.yaml`.
-- For doc-only changes, verify relative Markdown links/anchors, run `git --no-pager diff --check`, and run `./dev test` to confirm the offline baseline passes.
+- For doc-only changes, verify relative Markdown links/anchors (`make test-prepare`), run `git --no-pager diff --check`, and run `make test` (via `$use-gaori` `full` when available) to confirm the offline baseline passes.

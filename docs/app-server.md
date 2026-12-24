@@ -10,10 +10,11 @@ Use the development tool versions in `toolchains.env`. Run these commands from a
 ./dev setup
 ./dev doctor
 ./dev run --help
-./dev test
+make test
+make test-deploy
 ```
 
-The offline suite uses fake app-server and Herdr processes with temporary credentials. It does not require a Desktop account or consume model usage.
+The offline Make gates use fake app-server and Herdr processes with temporary credentials. They do not require a Desktop account or consume model usage.
 
 For a real session, install ZCode Desktop on macOS and sign in to a Z.AI Individual Coding Plan account, then run:
 
@@ -28,7 +29,7 @@ To install a standalone copy of the checkout:
 "$HOME/.local/bin/herdr-zcode" --version
 ```
 
-`--install-links` installs a package copy instead of a symlink to the checkout. Repeat the installation after source changes. Build archives with `./dev pack`, or inspect contents with `./dev npm pack --dry-run`. See [toolchain management](toolchains.md) for setup and upgrades.
+`--install-links` installs a package copy instead of a symlink to the checkout. Repeat the installation after source changes. Build and qualify clean-tree release archives in `release/` with `make release`, or inspect contents with `./dev npm pack --dry-run`. See [toolchain management](toolchains.md) and [TESTING.md](../TESTING.md) for verification tiers and upgrades.
 
 ## Module responsibilities
 
@@ -123,7 +124,7 @@ On normal exit, decline unresolved requests, stop and close the session, await o
 
 ## Testing changes
 
-Run `./dev test` for changes to transport, controllers, account handling, or reporting. The suite covers startup and EOF, reverse RPCs, simultaneous interactions, stale and foreign events, background work, model identity, stream redaction, cancellation, process-group cleanup, reporter outages, and executable symlinks. Use `TEST_TMP_ROOT` to select a writable scratch root when needed.
+Run `make test` (`test-prepare` -> `test-unit` -> `test-int` -> `test-e2e`) for everyday changes to transport, controllers, account handling, or reporting, `make test-deploy` for dirty-worktree-safe tarball installation parity, runtime fingerprinting, and negative mutation sentinels, and `make test-release` for double-pack reproducibility and multi-session signal/crash soak (all wrapped in [`.gaori/tester.yaml`](../.gaori/tester.yaml) and documented in [`TESTING.md`](../TESTING.md)). Use `TEST_TMP_ROOT` to select a writable scratch root when needed; failed tests preserve their scratch path out of worktree for inspection.
 
 Live checks are separate and use real services. Account and Herdr/model checks consume account usage. Run only the checks relevant to an explicitly authorized integration test:
 

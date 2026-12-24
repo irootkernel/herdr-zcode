@@ -28,7 +28,7 @@ herdr-zcode --version
 
 If the declared Node is missing, `setup` prints the exact `nvm install` command; run it and repeat `setup`. Setup prepares an isolated npm without changing global npm. `doctor --desktop` checks ZCode without reading your account.
 
-Installation copies the package to `~/.local`; repeat it after source changes. Previously published archives remain unchanged: the older v0.1.0 asset does not include this toolchain policy. Build a new archive with `./dev pack` and install it with `./dev npm install --global --prefix "$HOME/.local" /absolute/path/to/archive.tgz`.
+Installation copies the package to `~/.local`; repeat it after source changes. Previously published archives remain unchanged: the older v0.1.0 asset does not include this toolchain policy. Build and verify a new clean-tree release archive in `release/` with `make release` and install it with `./dev npm install --global --prefix "$HOME/.local" /absolute/path/to/archive.tgz`.
 
 The installed command uses the exact pinned nvm Node when available and otherwise uses the embedded Node runtime that ships with ZCode Desktop. The fallback works with an empty `HOME`, unset `NVM_DIR`, and `PATH=/usr/bin:/bin`. To select a different bundle, pass `--app-bundle` or set `HERDR_ZCODE_APP_BUNDLE`. `herdr-zcode --version --json` reports supported runtimes, capabilities, and the minimum Desktop version without opening an account session.
 
