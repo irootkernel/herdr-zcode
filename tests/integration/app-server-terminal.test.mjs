@@ -8,10 +8,36 @@ import { AppServerController } from '../../lib/app-server-controller.mjs';
 import { main, parseArgs } from '../../bin/herdr-zcode-app.mjs';
 import { offlineAdapters } from '../fixtures/app-server-entry.mjs';
 
+const RUNTIME_ENV_KEYS = [
+  'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SOCKET',
+  'HERDR_ENV', 'HERDR_PANE_ID', 'HERDR_BIN_PATH', 'HERDR_SOCKET_PATH',
+];
+function cleanEnv(source = process.env) {
+  const result = { ...source };
+  for (const key of RUNTIME_ENV_KEYS) delete result[key];
+  return result;
+}
+function processScope(pid) {
+  const sessionColumn = process.platform === 'darwin' ? 'sess=' : 'sid=';
+  try {
+    return execFileSync('/bin/ps', ['-o', 'pgid=', '-o', sessionColumn, '-p', String(pid)], { encoding: 'utf8' }).trim().replace(/\s+/g, ' ');
+  } catch (error) {
+    if (error.code !== 'EPERM') throw error;
+    for (const candidate of ['/usr/bin/python3', '/opt/homebrew/bin/python3', 'python3']) {
+      try {
+        return execFileSync(candidate, ['-c', 'import os,sys; p=int(sys.argv[1]); print(f"{os.getpgid(p)} {os.getsid(p)}")', String(pid)], { encoding: 'utf8' }).trim();
+      } catch (inner) {
+        if (inner.code === 'ENOENT') continue;
+        throw inner;
+      }
+    }
+    throw error;
+  }
+}
 const entry = fileURLToPath(new URL('../fixtures/app-server-entry.mjs', import.meta.url));
 function launch(scenario = 'normal', args = [], options = {}) {
   const { env, ...spawnOptions } = options;
-  const child = spawn(process.execPath, [entry, ...args], { env: { ...process.env, TEST_SCENARIO: scenario,
+  const child = spawn(process.execPath, [entry, ...args], { env: { ...cleanEnv(), TEST_SCENARIO: scenario,
     TEST_AUTO_RESOLVE_QUESTIONS: args.includes('--non-interactive') || args.includes('--auto-resolve-questions') ? '1' : '0',
     TEST_PRESERVE_MODEL: args.includes('--model') ? '0' : '1',
     ...env }, stdio: ['pipe', 'pipe', 'pipe'], ...spawnOptions });
@@ -133,7 +159,7 @@ test('core withholds provisional startup permissions until subscription reconcil
 for (const [signal, code, scenario] of [['SIGHUP', 129, 'hang-cleanup'], ['SIGTERM', 143, 'hang-bootstrap']]) {
   test(`core ${signal} reaps a stubborn child in under 100ms during ${scenario}`, { skip: process.platform === 'win32' }, async t => {
     const app = launch(scenario, ['--runtime', 'core'], { detached: true,
-      env: { ...process.env, TEST_SCENARIO: scenario, TEST_CAPTURE_CHILD_SCOPE: '1' } });
+      env: { TEST_CAPTURE_CHILD_SCOPE: '1' } });
     const groupPid = app.child.pid;
     let reaped = false;
     t.after(() => {
@@ -146,25 +172,8 @@ for (const [signal, code, scenario] of [['SIGHUP', 129, 'hang-cleanup'], ['SIGTE
     const { err } = await app.wait(scenario === 'hang-cleanup' ? 'Type /help' : '[child runtime headers requested]');
     const childPid = Number(/\[child pid (\d+)\]/.exec(err)?.[1]);
     assert.ok(childPid > 1);
-    const sessionColumn = process.platform === 'darwin' ? 'sess=' : 'sid=';
-    const scope = pid => {
-      try {
-        return execFileSync('/bin/ps', ['-o', 'pgid=', '-o', sessionColumn, '-p', String(pid)], { encoding: 'utf8' }).trim().replace(/\s+/g, ' ');
-      } catch (error) {
-        if (error.code !== 'EPERM') throw error;
-        for (const candidate of ['/usr/bin/python3', '/opt/homebrew/bin/python3', 'python3']) {
-          try {
-            return execFileSync(candidate, ['-c', 'import os,sys; p=int(sys.argv[1]); print(f"{os.getpgid(p)} {os.getsid(p)}")', String(pid)], { encoding: 'utf8' }).trim();
-          } catch (inner) {
-            if (inner.code === 'ENOENT') continue;
-            throw inner;
-          }
-        }
-        throw error;
-      }
-    };
-    assert.equal(scope(childPid), scope(groupPid));
-    assert.equal(Number(scope(groupPid).split(/\s+/)[0]), groupPid);
+    assert.equal(processScope(childPid), processScope(groupPid));
+    assert.equal(Number(processScope(groupPid).split(/\s+/)[0]), groupPid);
     const started = performance.now();
     assert.ok(app.child.kill(signal));
     const result = await app.result;
@@ -177,6 +186,54 @@ for (const [signal, code, scenario] of [['SIGHUP', 129, 'hang-cleanup'], ['SIGTE
     assert.equal(result.code, code, result.out + '\n' + result.err);
     assert.match(result.err, /\[child status SIGKILL\]/);
     assert.doesNotMatch(result.out + result.err, /session\/(?:stop|close) unconfirmed|exit not observed/);
+  });
+}
+
+test('omitted --runtime inside herdr-core selects core, emits OSC 7501, and tears down non-detached on SIGHUP', async t => {
+  const normal = launch('normal', [], { env: { HC_TERMINAL_ID: 't7' } });
+  normal.child.stdin.end('first prompt\n');
+  const normalResult = await normal.result;
+  assert.equal(normalResult.code, 0, normalResult.out + '\n' + normalResult.err);
+  assert.match(normalResult.out, /Reply 1/);
+  assert.deepEqual(oscStates(normalResult.out), ['idle', 'working', 'done']);
+  assert.doesNotMatch(normalResult.err, /\[report(?: |er released)/);
+  if (process.platform === 'win32') return;
+  const app = launch('hang-cleanup', [], { detached: true, env: { HC_TERMINAL_ID: 't7', TEST_CAPTURE_CHILD_SCOPE: '1' } });
+  const groupPid = app.child.pid;
+  let reaped = false;
+  t.after(() => {
+    if (reaped) return;
+    try { process.kill(-groupPid, 'SIGKILL'); }
+    catch (error) { if (error.code !== 'ESRCH') throw error; }
+  });
+  app.send('hang');
+  const { err } = await app.wait('Type /help');
+  const childPid = Number(/\[child pid (\d+)\]/.exec(err)?.[1]);
+  assert.ok(childPid > 1);
+  assert.equal(processScope(childPid), processScope(groupPid));
+  const started = performance.now();
+  assert.ok(app.child.kill('SIGHUP'));
+  const result = await app.result;
+  assert.throws(() => process.kill(childPid, 0), { code: 'ESRCH' });
+  assert.throws(() => process.kill(groupPid, 0), { code: 'ESRCH' });
+  reaped = true;
+  const elapsed = performance.now() - started;
+  assert.ok(elapsed < 100, `SIGHUP took ${elapsed.toFixed(1)}ms to reap owned processes`);
+  assert.equal(result.code, 129, result.out + '\n' + result.err);
+  assert.doesNotMatch(result.err, /\[report(?: |er released)/);
+});
+
+for (const [label, args, env] of [
+  ['omitted --runtime with HERDR_ENV=1', [], { HC_TERMINAL_ID: 't7', HERDR_ENV: '1' }],
+  ['explicit --runtime tui inside herdr-core', ['--runtime', 'tui'], { HC_TERMINAL_ID: 't7' }],
+]) {
+  test(`${label} selects tui`, async () => {
+    const app = launch('normal', args, { env });
+    app.child.stdin.end('first prompt\n');
+    const result = await app.result;
+    clean(result);
+    assert.match(result.err, /\[report idle/);
+    assert.deepEqual(oscStates(result.out), []);
   });
 }
 
@@ -311,7 +368,7 @@ test('a $level suffix on --model overrides the advertised default reasoning leve
   assert.equal(leading.model, 'account:zai/$high');
   assert.equal(leading.reasoning, undefined);
   const app = launch('normal', ['--model', 'account:zai-individual-coding-plan/GLM-5.3$high'],
-    { env: { ...process.env, TEST_SCENARIO: 'normal', TEST_REASONING: 'high' } });
+    { env: { TEST_REASONING: 'high' } });
   app.child.stdin.end('reasoning prompt\n');
   const result = await app.result; clean(result);
   assert.match(result.out, /Selected: account:zai-individual-coding-plan\/GLM-5\.3 \(reasoning: high\)/);
@@ -482,7 +539,7 @@ test('noninteractive TTY submits slash prompts literally without interactive chr
     const runtime = await prepare(options);
     return { ...runtime, env: { ...runtime.env, TEST_SCENARIO: 'automation-literal', TEST_AUTO_RESOLVE_QUESTIONS: '1', TEST_PRESERVE_MODEL: '1' } };
   };
-  const pending = main({ argv: ['--non-interactive'], input, output, errorOutput }, adapters);
+  const pending = main({ argv: ['--non-interactive'], env: {}, input, output, errorOutput }, adapters);
   input.end('/review src/a.js\n');
   assert.equal(await pending, 0, stdout + stderr);
   assert.match(stdout, /literal prompt accepted/);
@@ -627,7 +684,7 @@ test('main pauses closed input and restores the original tty raw mode', async ()
   const pause = input.pause.bind(input);
   input.pause = () => { pauses++; return pause(); };
   output.resume();
-  const result = main({ argv: [], input, output, errorOutput: output }, offlineAdapters({ write() {} }));
+  const result = main({ argv: [], env: {}, input, output, errorOutput: output }, offlineAdapters({ write() {} }));
   input.write('/exit\n');
   assert.equal(await result, 0);
   assert.ok(pauses > 0); assert.equal(input.isPaused(), true);
@@ -693,7 +750,7 @@ test('an unreadable TUI prompt file creates and releases no Herdr reporter', asy
   const input = new PassThrough(), output = new PassThrough(), errorOutput = new PassThrough();
   const calls = [];
   const path = fileURLToPath(new URL('../fixtures/app-server-prompt.txt/child', import.meta.url));
-  const code = await main({ argv: ['--prompt-file', path], input, output, errorOutput }, {
+  const code = await main({ argv: ['--prompt-file', path], env: {}, input, output, errorOutput }, {
     createHerdrReporter() {
       calls.push('create');
       return { report: () => calls.push('report'), close: () => calls.push('release') };
@@ -744,7 +801,7 @@ test('readline Ctrl-C clears a partial tty draft, cancels the turn and keeps inp
     const runtime = await prepare(options);
     runtime.env.TEST_SCENARIO = 'tty-interrupt'; return runtime;
   };
-  const done = main({ argv: [], input, output, errorOutput: output }, adapters);
+  const done = main({ argv: [], env: {}, input, output, errorOutput: output }, adapters);
   const wait = async needle => {
     for (let attempt = 0; attempt < 500; attempt++) {
       if (text.includes(needle)) return;
@@ -919,7 +976,7 @@ function launchTTY(expected) {
     runtime.env.TEST_SCENARIO = 'paste'; runtime.env.TEST_EXPECTED_PROMPT = expected;
     return runtime;
   };
-  const done = main({ argv: [], input, output, errorOutput: output }, adapters);
+  const done = main({ argv: [], env: {}, input, output, errorOutput: output }, adapters);
   return { input, done, reports, output: () => text, wait: async needle => {
     for (let attempt = 0; attempt < 500; attempt++) {
       if (text.includes(needle)) return;

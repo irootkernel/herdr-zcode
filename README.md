@@ -67,9 +67,9 @@ herdr-zcode --cwd "$HOME/herdr-zcode-demo"
 
 `--cwd` chooses the folder ZCode will work in. After startup, you should see the selected model, a session ID, and `Type /help for commands.`
 
-`--runtime tui` explicitly selects the default interactive runtime. Runtime selection is explicit even inside a Herdr pane.
+When `--runtime` is omitted, `herdr-zcode` selects `core` inside herdr-core (`HC_TERMINAL_ID` set and non-blank, with `HERDR_ENV` not equal to `1`) and `tui` otherwise. Pass `--runtime tui` or `--runtime core` to override explicitly; `--runtime auto` is rejected.
 
-Use `--runtime core` under herdr-core 0.1.20 (`hc`) to report state through OSC 7501. In that runtime, `SIGHUP` and `SIGTERM` stop the app-server without waiting for session shutdown RPCs. Add `--non-interactive` to expose startup failures through OSC status. The [agent skill](#install-the-agent-skill) includes the Core operating procedure.
+Under herdr-core (`hc` `>= 0.1.20`, calibrated against `hc 0.1.23`; live certification recorded separately), `core` reports state through OSC 7501. Switching an omitted-`--runtime` call inside herdr-core from legacy `tui` to `core` introduces four intentional changes: OSC 7501 frames are written to stdout even without a TTY, `--non-interactive` fails startup when an explicit reasoning effort is unconfirmed, startup `auth`/`quota`/`rate_limit` blocks wait up to 5 seconds (unless interrupted) before exiting, and `SIGHUP`/`SIGTERM` stop the direct app-server without waiting for session shutdown RPCs. Callers inside herdr-core that capture raw stdout or need legacy TUI teardown semantics must pass `--runtime tui` explicitly. Add `--non-interactive` to expose startup failures through OSC status. The [agent skill](#install-the-agent-skill) includes the Core operating procedure.
 
 In an isolated session, use `--auth-file <path>` to provide a projected Z.AI Coding Plan credential. Supply an owner-readable private JSON file. Add `--consume-auth-file` when the wrapper should remove that file before launching the app-server. Use a disposable copy for consumption. See [projected account authentication](docs/app-server.md#projected-account-authentication) for the file format and lifecycle.
 

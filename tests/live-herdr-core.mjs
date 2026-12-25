@@ -18,7 +18,19 @@ const killBudget = 200;
 const epicKillBudget = 150;
 const killObservationLimit = 1000;
 const installedModel = 'account:zai-individual-coding-plan/GLM-5.4';
+const MIN_HC_VERSION = '0.1.20';
+const hcVersionPattern = /^hc (\d+\.\d+\.\d+)$/;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function parseHcVersion(raw) {
+  const match = hcVersionPattern.exec(raw.trim());
+  if (!match) return null;
+  const observed = match[1].split('.').map(BigInt);
+  const required = MIN_HC_VERSION.split('.').map(BigInt);
+  const difference = observed.findIndex((part, index) => part !== required[index]);
+  if (difference >= 0 && observed[difference] < required[difference]) return null;
+  return match[1];
+}
 
 class CheckFailure extends Error {}
 
@@ -44,7 +56,7 @@ async function findHc() {
       return await realpath(candidate);
     } catch {}
   }
-  throw new CheckFailure('hc 0.1.20 must be available on PATH');
+  throw new CheckFailure(`hc ${MIN_HC_VERSION} or newer must be available on PATH`);
 }
 
 async function project(source, destination) {
@@ -279,7 +291,8 @@ async function run(signal) {
     const expected = Buffer.from(`herdr-zcode Core fixture ${randomUUID()}\n`);
     await writeFile(input, expected, { flag: 'wx', mode: 0o600 });
     const { stdout: version } = await exec(hc, ['--version'], options);
-    check(version.trim() === 'hc 0.1.20', 'The live herdr-core test requires hc 0.1.20');
+    const hcVersion = parseHcVersion(version);
+    check(hcVersion !== null, `The live herdr-core test requires hc ${MIN_HC_VERSION} or newer`);
     const bundle = await realpath('/Applications/ZCode.app');
     const executable = join(bundle, 'Contents/MacOS/ZCode');
     const { stdout: appVersion } = await exec('/usr/libexec/PlistBuddy',
@@ -364,7 +377,7 @@ async function run(signal) {
         'Native Desktop state comparison is inconclusive because the settings, credentials, or catalog bytes changed');
     }
     result = {
-      hc: '0.1.20', desktop: appVersion.trim(), reported: done.reported, ready: 'idle', completed: 'done', turn: done.turn,
+      hc: hcVersion, desktop: appVersion.trim(), reported: done.reported, ready: 'idle', completed: 'done', turn: done.turn,
       authSource: installed ? 'prepare-isolated' : authSource === undefined ? 'desktop' : 'explicit-file',
       projectedAuthConsumedBeforePrompt: true, exactScopedResult: true, wrapperPid: ready.pid, appServerPid: childPid,
       bothPidsESRCH: true, observedTeardownMs: elapsed, firstEsrchMs,

@@ -4,8 +4,14 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const entry = fileURLToPath(new URL('../fixtures/app-server-entry.mjs', import.meta.url));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const RUNTIME_ENV_KEYS = [
+  'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SOCKET',
+  'HERDR_ENV', 'HERDR_PANE_ID', 'HERDR_BIN_PATH', 'HERDR_SOCKET_PATH',
+];
 function launch(t, scenario) {
-  const child = spawn(process.execPath, [entry], { env: { ...process.env, TEST_SCENARIO: scenario }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const env = { ...process.env, TEST_SCENARIO: scenario };
+  for (const key of RUNTIME_ENV_KEYS) delete env[key];
+  const child = spawn(process.execPath, [entry], { env, stdio: ['pipe', 'pipe', 'pipe'] });
   t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); });
   let out = '', err = '';
   child.stdout.on('data', chunk => { out += chunk; });

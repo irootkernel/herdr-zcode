@@ -4,21 +4,36 @@ import { EventEmitter } from 'node:events';
 import { main, parseArgs } from '../../bin/herdr-zcode-app.mjs';
 import { AppServerController } from '../../lib/app-server-controller.mjs';
 import { classifyFailure } from '../../lib/error-classification.mjs';
-import { createRuntimeProfile } from '../../lib/runtime-profile.mjs';
+import { createRuntimeProfile, resolveRuntime } from '../../lib/runtime-profile.mjs';
 
-test('runtime selection defaults to tui, accepts core, and rejects missing or invalid values', async () => {
-  assert.equal(parseArgs([]).runtime, 'tui');
-  assert.equal(parseArgs(['--runtime', 'tui']).runtime, 'tui');
-  assert.equal(parseArgs(['--runtime', 'core']).runtime, 'core');
+test('runtime selection resolves core inside herdr-core, accepts explicit flags, and rejects missing or invalid values', async () => {
+  assert.equal(parseArgs([], {}).runtime, 'tui');
+  assert.equal(parseArgs([], { HC_TERMINAL_ID: 't7' }).runtime, 'core');
+  assert.equal(parseArgs([], { HC_TERMINAL_ID: 't7', HERDR_ENV: '0' }).runtime, 'core');
+  assert.equal(parseArgs([], { HC_TERMINAL_ID: '' }).runtime, 'tui');
+  assert.equal(parseArgs([], { HC_TERMINAL_ID: '   ' }).runtime, 'tui');
+  assert.equal(parseArgs([], { HERDR_ENV: '1' }).runtime, 'tui');
+  assert.equal(parseArgs([], { HC_TERMINAL_ID: 't7', HERDR_ENV: '1' }).runtime, 'tui');
+  assert.equal(parseArgs(['--runtime', 'tui'], { HC_TERMINAL_ID: 't7' }).runtime, 'tui');
+  assert.equal(parseArgs(['--runtime', 'core'], { HERDR_ENV: '1' }).runtime, 'core');
+  assert.equal(resolveRuntime(undefined), 'tui');
+  assert.equal(resolveRuntime(undefined, { HC_TERMINAL_ID: 7 }), 'tui');
+  assert.equal(resolveRuntime(undefined, { HC_TERMINAL_ID: true }), 'tui');
+  assert.equal(resolveRuntime(undefined, { HC_TERMINAL_ID: {} }), 'tui');
+  assert.equal(resolveRuntime(undefined, { HC_TERMINAL_ID: 't7' }), 'core');
+  for (const explicit of ['auto', '', null, 'invalid']) {
+    assert.throws(() => resolveRuntime(explicit, { HC_TERMINAL_ID: 't7' }), { message: 'Use runtime tui or core' });
+  }
   for (const args of [['--runtime'], ['--runtime', ''], ['--runtime', 'auto'], ['--runtime', 'invalid'], ['--runtime', '--help']]) {
-    assert.throws(() => parseArgs(args), { message: 'Use runtime tui or core' });
+    assert.throws(() => parseArgs(args, { HC_TERMINAL_ID: 't7' }), { message: 'Use runtime tui or core' });
   }
   let error = '';
-  assert.equal(await main({ argv: ['--runtime', 'auto'], errorOutput: { write: text => { error += text; } } }), 1);
+  assert.equal(await main({ argv: ['--runtime', 'auto'], env: { HC_TERMINAL_ID: 't7' }, errorOutput: { write: text => { error += text; } } }), 1);
   assert.equal(error, 'Use runtime tui or core\n');
   let help = '';
-  assert.equal(await main({ argv: ['--runtime', 'core', '--help'], output: { write: text => { help += text; } } }), 0);
+  assert.equal(await main({ argv: ['--help'], env: {}, output: { write: text => { help += text; } } }), 0);
   assert.match(help, /--runtime <tui\|core>/);
+  assert.match(help, /When --runtime is omitted, core is selected inside herdr-core \(HC_TERMINAL_ID set and HERDR_ENV!=1\) and tui otherwise\./);
 });
 
 test('failure classification uses structured priority and emits safe diagnostics', () => {

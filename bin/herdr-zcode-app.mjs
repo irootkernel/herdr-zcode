@@ -9,7 +9,7 @@ import { AppServerController } from '../lib/app-server-controller.mjs';
 import { desktopAccount, projectedAccount } from '../lib/desktop-account.mjs';
 import { appServerEnvironment, prepareDesktopRuntime } from '../lib/desktop-runtime.mjs';
 import { classifyFailure } from '../lib/error-classification.mjs';
-import { createRuntimeProfile, RUNTIMES } from '../lib/runtime-profile.mjs';
+import { createRuntimeProfile, resolveRuntime, RUNTIMES } from '../lib/runtime-profile.mjs';
 import { assertNode, desktopAppVersion, DesktopInspectionError, inspectDesktop, inspectDesktopMetadata, readToolchains } from '../lib/toolchain.mjs';
 
 const CREATE_SWITCHES = {
@@ -76,8 +76,9 @@ async function checkDesktop(argv, env, output) {
   }
 }
 
-export function parseArgs(argv) {
-  const options = { cwd: process.cwd(), mode: 'build', runtime: 'tui', sessionScope: {} };
+export function parseArgs(argv, env = {}) {
+  const options = { cwd: process.cwd(), mode: 'build', sessionScope: {} };
+  let explicitRuntime;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (['--help', '-h', '--bridge-help'].includes(arg)) { options.help = true; continue; }
@@ -97,7 +98,7 @@ export function parseArgs(argv) {
     if (arg === '--runtime') {
       const runtime = argv[++i];
       if (!RUNTIMES.includes(runtime)) throw new Error('Use runtime tui or core');
-      options.runtime = runtime;
+      explicitRuntime = runtime;
       continue;
     }
     const value = argv[i + 1];
@@ -143,6 +144,7 @@ export function parseArgs(argv) {
   if (options.json && !options.version) throw new Error('--json requires --version');
   if (options.consumeAuthFile && !options['auth-file']) throw new Error('--consume-auth-file requires --auth-file');
   if (options['catalog-file'] !== undefined && !options['auth-file']) throw new Error('--catalog-file requires --auth-file');
+  options.runtime = resolveRuntime(explicitRuntime, env);
   return options;
 }
 
@@ -182,7 +184,7 @@ export async function main({ argv = process.argv.slice(2), env = process.env,
   const write = text => { const safe = redactor.write(text); if (safe) output.write(safe); };
   const flushOutput = options => { const safe = redactor.flush(options); if (safe) output.write(safe); };
   let options;
-  try { options = parseArgs(argv); }
+  try { options = parseArgs(argv, env); }
   catch (error) { errorOutput.write(error.message + '\n'); return 1; }
   if (options.version) {
     const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -203,7 +205,7 @@ export async function main({ argv = process.argv.slice(2), env = process.env,
 [--runtime-dir <path>] [--no-copy-catalog] [--skip-desktop-inspect] [--version [--json]] [--bridge-help]
 herdr-zcode --check-desktop --json [--app-bundle <path>]
 herdr-zcode prepare-isolated --out-dir <path> [--app-bundle <path>] [--json]
-The default runtime is tui. Noninteractive input treats slash lines as prompts and blocks on unexpected interaction by default.
+When --runtime is omitted, core is selected inside herdr-core (HC_TERMINAL_ID set and HERDR_ENV!=1) and tui otherwise. Noninteractive input treats slash lines as prompts and blocks on unexpected interaction by default.
 Modes use native ZCode semantics: plan, build (default), edit, guarded, yolo, auto. Only explicit --mode changes the default.
 A $level suffix on --model overrides the model's advertised default reasoning level.
 Interactive input accepts /help and /exit. EOF drains queued work. Ctrl-C stops active work; idle Ctrl-C quits.

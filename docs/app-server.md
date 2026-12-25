@@ -39,7 +39,7 @@ To install a standalone copy of the checkout:
 | `lib/app-server-client.mjs` | Child process ownership, NDJSON transport, outbound RPC correlation, reverse requests, timeouts, and process termination. |
 | `lib/app-server-controller.mjs` | Session and turn state, prompt queues, interactions, background work, rendering, and cancellation. |
 | `lib/error-classification.mjs` | Classify failures as quota, rate limit, authentication, permission, or general errors and return safe diagnostics. |
-| `lib/runtime-profile.mjs` | Select the explicit CLI runtime and adapt canonical status to the legacy Herdr reporter. |
+| `lib/runtime-profile.mjs` | Resolve the CLI runtime (explicit flag or `herdr-core` environment) and adapt canonical status to the legacy Herdr reporter. |
 | `lib/desktop-runtime.mjs` | Resolve the installed Electron runtime, prepare a temporary public provider catalog, and isolate the child environment. |
 | `lib/desktop-catalog.mjs` | Validate explicit provider catalog files and compare their Coding Plan API rules with the trusted bundle. |
 | `lib/toolchain.mjs` | Enforce toolchain pins and inspect the Desktop bundle and embedded runtime for doctor and standalone diagnostics. |
@@ -118,7 +118,7 @@ A newer authoritative permission snapshot removes obsolete snapshot-only registr
 
 Redaction spans output chunks, including credentials split across model deltas. Buffer only suffixes that may match a known credential; flush ordinary text on completion or shutdown and add refreshed credentials to the redaction set. Never print raw authentication exchanges, cookies, headers, stacks, or complete provider error objects.
 
-Each wrapper owns one app-server and a reporter selected by `--runtime`. The default `tui` reporter uses `HERDR_ENV`, `HERDR_PANE_ID`, `HERDR_BIN_PATH`, and `HERDR_SOCKET_PATH`. It coalesces updates with ordered sequence numbers, short timeouts, and backoff. The `core` reporter writes OSC 7501 to stdout for herdr-core 0.1.20. Frames carry a fixed state and, when blocked, an allowlisted kind. A ready session emits `idle`, successful work emits `done`, and a failed turn emits `blocked` or `error`. Startup and ambiguous transport states do not emit frames. With `--non-interactive`, Core does report a classified startup failure. Startup auth, quota, and rate-limit blocks remain observable for up to five seconds or until interrupted.
+Each wrapper owns one app-server and a reporter resolved from `--runtime` (`tui` or `core`; `--runtime auto` is rejected) or, when omitted, from the environment: non-blank `HC_TERMINAL_ID` with `HERDR_ENV !== '1'` selects `core`, and all other cases select `tui`. Inside `herdr-core`, callers that capture raw stdout or require legacy TUI teardown must pass `--runtime tui` explicitly because automatic `core` selection writes OSC 7501 frames to stdout even without a TTY, fails `--non-interactive` startup when an explicit reasoning effort is unconfirmed, keeps startup `auth`/`quota`/`rate_limit` blocks observable for up to five seconds, and skips session shutdown RPCs on `SIGHUP`/`SIGTERM`. The `tui` reporter uses `HERDR_ENV`, `HERDR_PANE_ID`, `HERDR_BIN_PATH`, and `HERDR_SOCKET_PATH`. It coalesces updates with ordered sequence numbers, short timeouts, and backoff. The `core` reporter writes OSC 7501 to stdout for herdr-core (`hc >= 0.1.20`, calibrated against `hc 0.1.23`; live certification recorded separately). Frames carry a fixed state and, when blocked, an allowlisted kind. A ready session emits `idle`, successful work emits `done`, and a failed turn emits `blocked` or `error`. Startup and ambiguous transport states do not emit frames. With `--non-interactive`, Core does report a classified startup failure. Startup auth, quota, and rate-limit blocks remain observable for up to five seconds or until interrupted.
 
 On normal exit, decline unresolved requests, stop and close the session, await owned-process termination, then release the reporter. TUI starts an isolated Unix process group. Core keeps the app-server in its pane's process group and session. On `SIGHUP` or `SIGTERM`, Core skips RPC shutdown and terminates the direct app-server with bounded escalation. The outer supervisor owns pane-wide cleanup. A timeout leaves cancellation unconfirmed, and leader-process exit alone does not establish descendant exit.
 
@@ -140,7 +140,7 @@ Distinguish offline simulation, real Herdr reporting, and completed model execut
 
 ### Live herdr-core certification
 
-From the source checkout, with authorization for a live Z.AI Coding Plan call, sign in to the Coding Plan in ZCode Desktop and put `hc` 0.1.20 on `PATH`. The baseline scenario uses `/Applications/ZCode.app` at the pinned minimum version or newer and explicitly selects its test model from the bundled catalog.
+From the source checkout, with authorization for a live Z.AI Coding Plan call, sign in to the Coding Plan in ZCode Desktop and put `hc >= 0.1.20` (calibrated against `hc 0.1.23`; live certification recorded separately) on `PATH`. The baseline scenario uses `/Applications/ZCode.app` at the pinned minimum version or newer and explicitly selects its test model from the bundled catalog.
 
 ```sh
 ./dev npm run test:live-herdr-core
