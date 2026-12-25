@@ -1,6 +1,6 @@
 # Development and architecture
 
-herdr-zcode is a line-oriented terminal client for ZCode Desktop's app-server. It uses Node.js standard libraries with no external npm dependencies. ZCode owns model execution, tools, native subagents, permissions, and conversation history. Herdr owns panes; the coordinator assigns work and an independent evaluator accepts results.
+herdr-zcode is a line-oriented terminal client for ZCode Desktop's app-server. It uses Node.js standard libraries with no external npm dependencies. ZCode owns model execution, tools, native subagents, permissions, and conversation history. Herdr owns terminals (and legacy TUI panes); the coordinator assigns work and an independent evaluator accepts results.
 
 ## Develop locally
 
@@ -120,7 +120,7 @@ Redaction spans output chunks, including credentials split across model deltas. 
 
 Each wrapper owns one app-server and a reporter resolved from `--runtime` (`tui` or `core`; `--runtime auto` is rejected) or, when omitted, from the environment: non-blank `HC_TERMINAL_ID` with `HERDR_ENV !== '1'` selects `core`, and all other cases select `tui`. Inside `herdr-core`, callers that capture raw stdout or require legacy TUI teardown must pass `--runtime tui` explicitly because automatic `core` selection writes OSC 7501 frames to stdout even without a TTY, fails `--non-interactive` startup when an explicit reasoning effort is unconfirmed, keeps startup `auth`/`quota`/`rate_limit` blocks observable for up to five seconds, and skips session shutdown RPCs on `SIGHUP`/`SIGTERM`. The `tui` reporter uses `HERDR_ENV`, `HERDR_PANE_ID`, `HERDR_BIN_PATH`, and `HERDR_SOCKET_PATH`. It coalesces updates with ordered sequence numbers, short timeouts, and backoff. The `core` reporter writes OSC 7501 to stdout for herdr-core (`hc >= 0.1.20`, calibrated against `hc 0.1.23`; live certification recorded separately). Frames carry a fixed state and, when blocked, an allowlisted kind. A ready session emits `idle`, successful work emits `done`, and a failed turn emits `blocked` or `error`. Startup and ambiguous transport states do not emit frames. With `--non-interactive`, Core does report a classified startup failure. Startup auth, quota, and rate-limit blocks remain observable for up to five seconds or until interrupted.
 
-On normal exit, decline unresolved requests, stop and close the session, await owned-process termination, then release the reporter. TUI starts an isolated Unix process group. Core keeps the app-server in its pane's process group and session. On `SIGHUP` or `SIGTERM`, Core skips RPC shutdown and terminates the direct app-server with bounded escalation. The outer supervisor owns pane-wide cleanup. A timeout leaves cancellation unconfirmed, and leader-process exit alone does not establish descendant exit.
+On normal exit, decline unresolved requests, stop and close the session, await owned-process termination, then release the reporter. TUI starts an isolated Unix process group. Core keeps the app-server in its terminal's process group and session. On `SIGHUP` or `SIGTERM`, Core skips RPC shutdown and terminates the direct app-server with bounded escalation. The outer supervisor owns terminal-wide cleanup. A timeout leaves cancellation unconfirmed, and leader-process exit alone does not establish descendant exit.
 
 ## Testing changes
 

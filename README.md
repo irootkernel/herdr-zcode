@@ -154,11 +154,14 @@ Ordinary piped input submits one turn per line. End-of-input waits for queued wo
 
 ## Use with Herdr
 
-In Herdr, run herdr-zcode in a shell pane assigned by your coordinator. ZCode carries out assigned tasks; Codex, Claude, or Gemini coordinates the work and independently evaluates results. ZCode can use its own native subagents within an assigned task.
+In `herdr-core` (`hc >= 0.1.20`, calibrated against `hc 0.1.23`; live certification recorded separately), start `herdr-zcode` in an owned terminal (`hc run --bg --json --name <role> --cwd "$PWD" -- "$HOME/.local/bin/herdr-zcode" --runtime core --cwd "$PWD"`). When `--runtime` is omitted inside `herdr-core` (`HC_TERMINAL_ID` non-blank and `HERDR_ENV` not `1`), `core` is selected automatically; pass `--runtime tui` explicitly if a caller inside `herdr-core` captures raw stdout or requires legacy TUI teardown semantics.
 
-Herdr receives `idle`, `working`, `blocked`, or `unknown` status. `idle` means ready for input; the task's result still needs review. The terminal also works outside Herdr.
+ZCode carries out assigned tasks; Codex, Claude, or Gemini coordinates the work and independently evaluates results. ZCode can use its own native subagents within an assigned task.
 
-Use the [agent skill](#install-the-agent-skill) for ZCode executor launch, input, and recovery. The [Herdr operating guide](HERDR.md) covers shared pane allocation, result review, and cleanup.
+- **`herdr-core` (`core` runtime, primary):** Reports OSC 7501 states `idle`, `working`, `done`, `blocked` (with kinds `auth`, `quota`, `rate_limit`, `permission`, or `question`), and `error` directly to stdout. `idle` and `done` mean ready for input; always verify the result artifacts and checks before accepting a turn.
+- **Legacy `herdr-tui` (`tui` runtime, `herdr 0.9.5`):** In a shell pane with `HERDR_ENV=1`, reports `idle`, `working`, `blocked`, or `unknown`. `idle` means ready for input; inspect the screen for `[turn completed]` and review the result.
+
+The terminal also works outside Herdr. Use the [agent skill](#install-the-agent-skill) for ZCode executor launch, input, and recovery. The [Herdr operating guide](HERDR.md) covers `herdr-core` and legacy pane allocation, result review, and cleanup.
 
 ## Troubleshooting
 
