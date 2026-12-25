@@ -6,6 +6,7 @@ This directory holds temporary execution source-of-truth (SOT) dossiers for adop
 
 | Epic | Execution dossier |
 | --- | --- |
+| [EPIC-004](../roadmap/README.md#epic-004-environment-aware-herdr-core-runtime-selection-and-core-first-operations-transition) | [TODO-HERDR-CORE-DEFAULT-AND-DOCS-TRANSITION.md](TODO-HERDR-CORE-DEFAULT-AND-DOCS-TRANSITION.md) |
 
 ## Lifecycle rule
 
