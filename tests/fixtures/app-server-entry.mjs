@@ -42,13 +42,6 @@ return {
     child.once('close', () => write('[child exited]\n'));
     return child;
   },
-  createHerdrReporter: () => ({
-    report: (state, message, sessionId) => write(`[report ${state} ${sessionId || '-'}]\n`),
-    close: async () => {
-      if (child && child.exitCode === null && child.signalCode === null) throw new Error('Release before exit');
-      write('[reporter released]\n');
-    },
-  }),
 };
 }
 

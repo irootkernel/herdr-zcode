@@ -69,10 +69,10 @@ function launch(scenario = 'normal', args = [], options = {}) {
 function clean(result, code = 0) {
   assert.equal(result.code, code, result.out + '\n' + result.err);
   assert.doesNotMatch(result.out + result.err, /header-secret|legacy-secret|private-error|PRIVATE REASONING|authorization|requestProviderRuntimeHeaders/);
-  if (result.err.includes('[child exited]')) assert.ok(result.err.indexOf('[child exited]') < result.err.indexOf('[reporter released]'));
+  assert.doesNotMatch(result.err, /\[report(?: |er released)/);
 }
 
-test('real entrypoint captures early piped prompts/EOF, bootstraps, renders two turns once and releases after child exit', async () => {
+test('real entrypoint captures early piped prompts/EOF, bootstraps, renders two turns once and emits OSC 7501', async () => {
   const app = launch();
   app.child.stdin.end('first prompt\nsecond prompt\n');
   const result = await app.result;
@@ -81,7 +81,8 @@ test('real entrypoint captures early piped prompts/EOF, bootstraps, renders two 
   assert.equal(result.out.match(/Reply 2/g)?.length, 1);
   assert.equal(result.out.match(/\[turn completed/g)?.length, 2);
   assert.doesNotMatch(result.out, /first prompt|second prompt|"content"/);
-  assert.match(result.err, /report idle/);
+  assert.deepEqual(oscStates(result.out), ['idle', 'working', 'done', 'working', 'done']);
+  assert.match(result.err, /\[child exited\]/);
 });
 
 const oscStates = text => [...text.matchAll(/\x1b\]7501;state=([^\x07]+)\x07/g)].map(match => match[1]);
@@ -223,17 +224,23 @@ test('omitted --runtime inside herdr-core selects core, emits OSC 7501, and tear
   assert.doesNotMatch(result.err, /\[report(?: |er released)/);
 });
 
-for (const [label, args, env] of [
-  ['omitted --runtime with HERDR_ENV=1', [], { HC_TERMINAL_ID: 't7', HERDR_ENV: '1' }],
-  ['explicit --runtime tui inside herdr-core', ['--runtime', 'tui'], { HC_TERMINAL_ID: 't7' }],
-]) {
-  test(`${label} selects tui`, async () => {
-    const app = launch('normal', args, { env });
-    app.child.stdin.end('first prompt\n');
+test('omitted --runtime with HERDR_ENV=1 still selects core', async () => {
+  const app = launch('normal', [], { env: { HC_TERMINAL_ID: 't7', HERDR_ENV: '1' } });
+  app.child.stdin.end('first prompt\n');
+  const result = await app.result;
+  clean(result);
+  assert.deepEqual(oscStates(result.out), ['idle', 'working', 'done']);
+});
+
+for (const rejected of ['tui', 'auto']) {
+  test(`explicit --runtime ${rejected} exits 1 before spawning ZCode`, async () => {
+    const app = launch('normal', ['--runtime', rejected], { env: { HC_TERMINAL_ID: 't7' } });
+    app.child.stdin.end('never run\n');
     const result = await app.result;
-    clean(result);
-    assert.match(result.err, /\[report idle/);
-    assert.deepEqual(oscStates(result.out), []);
+    assert.equal(result.code, 1, result.out + '\n' + result.err);
+    assert.equal(result.out, '');
+    assert.match(result.err, /Use runtime core/);
+    assert.doesNotMatch(result.err, /\[child exited\]|\[runtime released\]/);
   });
 }
 
@@ -402,7 +409,7 @@ for (const mode of ['--non-interactive', '--preserve-default-model']) {
   });
 }
 
-test('interactive effort hints at creation and applies to the native TUI model', async () => {
+test('interactive effort hints at creation and applies to the native model', async () => {
   const app = launch('normal', ['--reasoning-effort', 'high'], { env: {
     TEST_CREATE_SCOPE: '{"thoughtLevel":"high"}', TEST_THOUGHT_LEVEL: 'high',
   } });
@@ -412,23 +419,18 @@ test('interactive effort hints at creation and applies to the native TUI model',
   assert.match(result.out, /Reply 1/);
 });
 
-for (const runtime of ['tui', 'core']) {
-  test(`${runtime} keeps the native model and effort when --model is omitted`, async () => {
-    const app = launch('normal', ['--runtime', runtime], { env: {
-      TEST_DEFAULT_MODEL: JSON.stringify({ providerId: 'account:zai-individual-coding-plan',
-        modelId: 'GLM-5.4', options: { reasoningLevel: 'high' } }),
-    } });
-    app.child.stdin.end('native model\n');
-    const result = await app.result;
-    if (runtime === 'tui') clean(result);
-    else {
-      assert.equal(result.code, 0, result.out + '\n' + result.err);
-      assert.deepEqual(oscStates(result.out), ['idle', 'working', 'done']);
-    }
-    assert.match(result.out, /Selected: account:zai-individual-coding-plan\/GLM-5\.4 \(reasoning: high\)/);
-    assert.match(result.out, /Reply 1/);
-  });
-}
+test('core keeps the native model and effort when --model is omitted', async () => {
+  const app = launch('normal', ['--runtime', 'core'], { env: {
+    TEST_DEFAULT_MODEL: JSON.stringify({ providerId: 'account:zai-individual-coding-plan',
+      modelId: 'GLM-5.4', options: { reasoningLevel: 'high' } }),
+  } });
+  app.child.stdin.end('native model\n');
+  const result = await app.result;
+  clean(result);
+  assert.deepEqual(oscStates(result.out), ['idle', 'working', 'done']);
+  assert.match(result.out, /Selected: account:zai-individual-coding-plan\/GLM-5\.4 \(reasoning: high\)/);
+  assert.match(result.out, /Reply 1/);
+});
 
 test('noninteractive reasoning with an explicit model verifies its model options', async () => {
   const app = launch('normal', ['--non-interactive', '--model', 'account:zai-individual-coding-plan/GLM-5.4',
@@ -452,14 +454,15 @@ for (const scenario of ['reasoning-response-mismatch', 'reasoning-subscribe-mism
   });
 }
 
-test('an omitted optional independent effort report is not presented as verified', async () => {
+test('an omitted optional independent effort report fails closed in noninteractive core', async () => {
   const app = launch('reasoning-unreported', ['--non-interactive', '--reasoning-effort', 'high'], { env: {
     TEST_CREATE_SCOPE: '{"thoughtLevel":"high"}', TEST_THOUGHT_LEVEL: 'high',
   } });
   app.child.stdin.end('unreported\n');
-  const result = await app.result; clean(result);
-  assert.match(result.out, /^Selected: server-default\/native-default$/m);
-  assert.doesNotMatch(result.out, /reasoning: high/);
+  const result = await app.result; clean(result, 1);
+  assert.deepEqual(oscStates(result.out), ['error']);
+  assert.match(result.err, /Selected reasoning level was not confirmed/);
+  assert.doesNotMatch(result.out, /Reply 1|Selected:/);
 });
 
 test('noninteractive startup block survives rejection of the in-flight setup RPC', async () => {
@@ -547,13 +550,13 @@ test('noninteractive TTY submits slash prompts literally without interactive chr
   assert.deepEqual(rawModes, []);
 });
 
-test('noninteractive SIGTERM closes through controller state, without submitting /exit', { skip: process.platform === 'win32' }, async () => {
+test('noninteractive SIGTERM exits fast with code 143 without submitting /exit', { skip: process.platform === 'win32' }, async () => {
   const app = launch('automation-signal', ['--non-interactive']);
   app.send('/review src/a.js');
   await app.wait('literal prompt accepted');
   assert.ok(app.child.kill('SIGTERM'));
   const result = await app.result; clean(result, 143);
-  assert.match(result.out, /stopped by client/);
+  assert.match(result.err, /\[child exited\]/);
   assert.doesNotMatch(result.out, /unconfirmed/);
 });
 
@@ -692,10 +695,10 @@ test('main pauses closed input and restores the original tty raw mode', async ()
   assert.equal(rawModes.at(-1), false);
 });
 
-test('foreground-group Ctrl-C stops active work, preserves app-server, and permits another turn', { skip: process.platform === 'win32' }, async () => {
-  const app = launch('normal', [], { detached: true }); app.send('hang');
+test('Ctrl-C stops active work, preserves app-server, and permits another turn', { skip: process.platform === 'win32' }, async () => {
+  const app = launch('normal'); app.send('hang');
   await app.wait('Type /help');
-  process.kill(-app.child.pid, 'SIGINT');
+  app.child.kill('SIGINT');
   await app.wait('Stop requested');
   app.send('next prompt'); app.child.stdin.end();
   const result = await app.result; clean(result);
@@ -704,19 +707,20 @@ test('foreground-group Ctrl-C stops active work, preserves app-server, and permi
 });
 
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
-  test(`idle ${signal} gracefully closes the child and exits ${code}`, { skip: process.platform === 'win32' }, async () => {
+  test(`idle ${signal} exits ${code} cleanly after child exit`, { skip: process.platform === 'win32' }, async () => {
     const app = launch(); await app.wait('Type /help');
     app.child.kill(signal);
     const result = await app.result; clean(result, code);
-    assert.match(result.err, /child exited/); assert.match(result.err, /reporter released/);
+    assert.match(result.err, /child exited/);
   });
 }
 for (const [signal, code] of [['SIGTERM', 143], ['SIGHUP', 129]]) {
-  test(`busy ${signal} cancels and shuts down with code ${code}`, { skip: process.platform === 'win32' }, async () => {
+  test(`busy ${signal} terminates fast and exits with code ${code}`, { skip: process.platform === 'win32' }, async () => {
     const app = launch(); app.send('hang'); await app.wait('Type /help');
     app.child.kill(signal);
     const result = await app.result; clean(result, code);
-    assert.match(result.out, /stopped by client/);
+    assert.match(result.err, /child exited/);
+    assert.doesNotMatch(result.out, /unconfirmed/);
   });
 }
 
@@ -728,7 +732,8 @@ test('permission UI shows actual command/file input, child origin, redaction and
   assert.match(result.out, /cat config.txt/); assert.match(result.out, /"path": "config.txt"/);
   assert.match(result.out, /Child origin: agent-child \(Explore\); session=session-child/);
   assert.match(result.out, /\[REDACTED\]/);
-  assert.doesNotMatch(result.out, /private-key|private-cookie|\x1b|\x07|\u202e/);
+  const plain = result.out.replace(/\x1b\]7501;state=[^\x07]+\x07/g, '');
+  assert.doesNotMatch(plain, /private-key|private-cookie|\x1b|\x07|\u202e/);
   assert.match(result.out, /preview verified/);
 });
 
@@ -744,24 +749,6 @@ test('--prompt-file sends multiline content as one prompt, including lines that 
   const app = launch('prompt-file', ['--prompt-file', fileURLToPath(new URL('../fixtures/app-server-prompt.txt', import.meta.url))]);
   app.child.stdin.end(); const result = await app.result; clean(result);
   assert.equal(result.out.match(/\[turn completed/g)?.length, 1); assert.match(result.out, /Reply 1/);
-});
-
-test('an unreadable TUI prompt file creates and releases no Herdr reporter', async () => {
-  const input = new PassThrough(), output = new PassThrough(), errorOutput = new PassThrough();
-  const calls = [];
-  const path = fileURLToPath(new URL('../fixtures/app-server-prompt.txt/child', import.meta.url));
-  const code = await main({ argv: ['--prompt-file', path], env: {}, input, output, errorOutput }, {
-    createHerdrReporter() {
-      calls.push('create');
-      return { report: () => calls.push('report'), close: () => calls.push('release') };
-    },
-    prepareDesktopRuntime() {
-      calls.push('prepare');
-      throw new Error('Unexpected bootstrap');
-    },
-  });
-  assert.equal(code, 1);
-  assert.deepEqual(calls, []);
 });
 
 test('--app-bundle is forwarded to the runtime helper', async () => {
@@ -994,7 +981,7 @@ test('TTY bracketed paste preserves multiline input, blank lines, whitespace, Un
   app.input.write('prefix \x1b[20'); app.input.write('0~' + body + '\x1b[201'); app.input.write('~suffix');
   await app.wait('Type /help');
   assert.ok(app.output().includes('\x1b[?2004h'));
-  assert.equal(app.reports.some(line => line.includes('[report working')), false);
+  assert.equal(oscStates(app.output()).includes('working'), false);
   app.input.end('\r');
   assert.equal(await app.done, 0);
   assert.equal(app.output().match(/\[turn completed/g)?.length, 1);
@@ -1006,7 +993,7 @@ test('TTY bracketed paste preserves multiline input, blank lines, whitespace, Un
 test('TTY bracketed CRLF paste normalizes newlines and never submits at paste-end', async () => {
   const app = launchTTY('first\n\nlast\n'); await app.wait('Type /help');
   app.input.write('\x1b[200~first\r\n\r\nlast\r\n\x1b[201~');
-  assert.equal(app.reports.some(line => line.includes('[report working')), false);
+  assert.equal(oscStates(app.output()).includes('working'), false);
   app.input.end('\r'); assert.equal(await app.done, 0);
   assert.equal(app.output().match(/\[turn completed/g)?.length, 1);
 });
@@ -1015,7 +1002,7 @@ for (const end of ['', '\x1b[201~']) test(`TTY EOF discards ${end ? 'completed' 
   const app = launchTTY('must not submit'); await app.wait('Type /help');
   app.input.end('\x1b[200~discard\n/exit\nlast' + end);
   assert.equal(await app.done, 0);
-  assert.equal(app.reports.some(line => line.includes('[report working')), false);
+  assert.equal(oscStates(app.output()).includes('working'), false);
   assert.doesNotMatch(app.output(), /turn completed/);
   assert.ok(app.output().includes('\x1b[?2004l'));
 });

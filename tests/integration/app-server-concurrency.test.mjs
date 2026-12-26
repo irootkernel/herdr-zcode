@@ -54,6 +54,6 @@ test('two coordinators with two app-server executors each isolate same request I
   for (const result of await Promise.all(all.map(app => app.result))) {
     assert.equal(result.code, 0, result.out + '\n' + result.err);
     assert.doesNotMatch(result.out + result.err, /header-secret|legacy-secret|private-error/);
-    assert.ok(result.err.indexOf('[child exited]') < result.err.indexOf('[reporter released]'));
+    assert.doesNotMatch(result.err, /\[report(?: |er released)/);
   }
 });

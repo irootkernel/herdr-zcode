@@ -717,12 +717,12 @@ test('explicit catalog binds identical bytes and honors projected model and effo
     TEST_CREATE_SCOPE: '{"thoughtLevel":"high"}', TEST_THOUGHT_LEVEL: 'high' };
   for (const [name, runtimeName, copy, extraArgs, fakeEnv, expected] of [
     ['Core in place with explicit model and max', 'core', false, [...model, '--reasoning-effort', 'max'], {}, 'GLM-5.4 (reasoning: max)'],
-    ['TUI private copy with only model', 'tui', true, model, {}, 'GLM-5.4 (reasoning: max)'],
+    ['Core private copy with only model', 'core', true, model, {}, 'GLM-5.4 (reasoning: max)'],
     ['fresh defaults', 'core', true, [], preserve, 'GLM-5.3 (reasoning: high)'],
     ['effort only', 'core', false, ['--reasoning-effort', 'high'], effortOnly, 'GLM-5.3 (reasoning: high)'],
   ]) {
     await t.test(name, async t => {
-      const result = await projectedEntrypoint(t, { explicit, runtimeName, copy, extraArgs, fakeEnv, nonInteractive: runtimeName === 'core' });
+      const result = await projectedEntrypoint(t, { explicit, runtimeName, copy, extraArgs, fakeEnv, nonInteractive: name !== 'Core private copy with only model' });
       assert.equal(result.code, 0, result.errors);
       assert.equal(result.launches, 1);
       assert.ok(result.transcript.includes(`Selected: ${providerId}/${expected}`));

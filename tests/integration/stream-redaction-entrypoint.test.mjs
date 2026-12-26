@@ -64,7 +64,6 @@ async function runEntrypoint(t, scenario) {
       },
       async runtimeHeaders() { reachGate(); await held; return { headersApplied: true, requestAuth: { apiKey: credential } }; },
     }),
-    createHerdrReporter: () => ({ report() {}, async close() {} }),
   });
   t.after(async () => { release(); input.end(); await run; });
   input.write('fixture prompt\n');

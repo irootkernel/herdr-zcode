@@ -76,7 +76,7 @@ async function checkDesktop(argv, env, output) {
   }
 }
 
-export function parseArgs(argv, env = {}) {
+export function parseArgs(argv) {
   const options = { cwd: process.cwd(), mode: 'build', sessionScope: {} };
   let explicitRuntime;
   for (let i = 0; i < argv.length; i++) {
@@ -97,7 +97,7 @@ export function parseArgs(argv, env = {}) {
     }
     if (arg === '--runtime') {
       const runtime = argv[++i];
-      if (!RUNTIMES.includes(runtime)) throw new Error('Use runtime tui or core');
+      if (!RUNTIMES.includes(runtime)) throw new Error('Use runtime core');
       explicitRuntime = runtime;
       continue;
     }
@@ -144,7 +144,7 @@ export function parseArgs(argv, env = {}) {
   if (options.json && !options.version) throw new Error('--json requires --version');
   if (options.consumeAuthFile && !options['auth-file']) throw new Error('--consume-auth-file requires --auth-file');
   if (options['catalog-file'] !== undefined && !options['auth-file']) throw new Error('--catalog-file requires --auth-file');
-  options.runtime = resolveRuntime(explicitRuntime, env);
+  options.runtime = resolveRuntime(explicitRuntime);
   return options;
 }
 
@@ -184,7 +184,7 @@ export async function main({ argv = process.argv.slice(2), env = process.env,
   const write = text => { const safe = redactor.write(text); if (safe) output.write(safe); };
   const flushOutput = options => { const safe = redactor.flush(options); if (safe) output.write(safe); };
   let options;
-  try { options = parseArgs(argv, env); }
+  try { options = parseArgs(argv); }
   catch (error) { errorOutput.write(error.message + '\n'); return 1; }
   if (options.version) {
     const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -197,7 +197,7 @@ export async function main({ argv = process.argv.slice(2), env = process.env,
   }
   if (options.help) {
     write(`herdr-zcode [--cwd <path>] [--model <provider/model[$level]>] [--mode <mode>] [--resume <session>]
-[--runtime <tui|core>] [--non-interactive] [--interaction-policy <interactive|deny|block>] [--auto-resolve-questions]
+[--runtime core] [--non-interactive] [--interaction-policy <interactive|deny|block>] [--auto-resolve-questions]
 [--reasoning-effort <level> | --thought-level <level>] [--preserve-default-model]
 [--tool-allowlist <csv>] [--tool-denylist <csv>] [--disable-mcp] [--disable-title-gen]
 [--disable-offpeak] [--disable-dynamic-workflow] [--additional-dir <path>] [--persistence <immediate|deferred>]
@@ -205,7 +205,7 @@ export async function main({ argv = process.argv.slice(2), env = process.env,
 [--runtime-dir <path>] [--no-copy-catalog] [--skip-desktop-inspect] [--version [--json]] [--bridge-help]
 herdr-zcode --check-desktop --json [--app-bundle <path>]
 herdr-zcode prepare-isolated --out-dir <path> [--app-bundle <path>] [--json]
-When --runtime is omitted, core is selected inside herdr-core (HC_TERMINAL_ID set and HERDR_ENV!=1) and tui otherwise. Noninteractive input treats slash lines as prompts and blocks on unexpected interaction by default.
+herdr-zcode always runs on the single core runtime (OSC 7501 reporting, non-detached fast teardown) and rejects other --runtime values. Noninteractive input treats slash lines as prompts and blocks on unexpected interaction by default.
 Modes use native ZCode semantics: plan, build (default), edit, guarded, yolo, auto. Only explicit --mode changes the default.
 A $level suffix on --model overrides the model's advertised default reasoning level.
 Interactive input accepts /help and /exit. EOF drains queued work. Ctrl-C stops active work; idle Ctrl-C quits.
@@ -216,7 +216,7 @@ Interactive input accepts /help and /exit. EOF drains queued work. Ctrl-C stops 
   const exitStartup = Symbol('exit startup');
   let controller, eof = false, signalCode = 0, runtime, client, reporter, failed = false;
   let signalTermination, finishStartupBlock;
-  const profile = createRuntimeProfile(options.runtime, { env, output, adapters,
+  const profile = createRuntimeProfile(options.runtime, { output, adapters,
     flushOutput: () => flushOutput({ keepPrefix: Boolean(controller?.current && !controller.closing) }),
   });
   const initialRawMode = input.isRaw;
@@ -290,12 +290,11 @@ Interactive input accepts /help and /exit. EOF drains queued work. Ctrl-C stops 
   process.on('SIGTERM', terminate);
   process.on('SIGHUP', hangup);
   try {
-    if (profile.name === 'core') reporter = profile.createReporter();
+    reporter = profile.createReporter();
     if (rl.terminal) { bracketedEnabled = true; write('\x1b[?2004h'); }
     let prompt;
     if (options['prompt-file']) prompt = await readFile(resolve(options.cwd, options['prompt-file']), 'utf8');
     if (signalCode) throw exitStartup;
-    if (profile.name === 'tui') reporter = profile.createReporter();
     const authFile = options['auth-file'];
     const catalogFile = options['catalog-file'];
     runtime = await (adapters.prepareDesktopRuntime ?? prepareDesktopRuntime)({ env, appBundle: options['app-bundle'],
@@ -356,7 +355,7 @@ Interactive input accepts /help and /exit. EOF drains queued work. Ctrl-C stops 
     const selection = account.selection;
     const current = created.settings?.model?.current ?? null;
     controller.expectedModel = selection ?? current;
-    const requireReasoningEvidence = profile.name === 'core' && options.nonInteractive;
+    const requireReasoningEvidence = options.nonInteractive;
     const modelReasoning = { modelOnly: Boolean(selection), requireModelLevel: Boolean(selection) };
     let reasoningLevel = options.reasoning;
     let reasoningVerified = false;

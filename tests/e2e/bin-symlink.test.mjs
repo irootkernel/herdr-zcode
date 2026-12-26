@@ -53,11 +53,15 @@ test('standalone symlinks fall back to the selected embedded Node with scrubbed 
   assert.equal(version.stdout, `herdr-zcode ${metadata.version}\n`);
   const json = await exec(link, ['--version', '--json'], { env, cwd: root });
   assert.deepEqual(JSON.parse(json.stdout), { name: 'herdr-zcode', version: metadata.version,
-    runtimes: ['tui', 'core'], osc7501: true, minZcodeAppVersion: readToolchains().ZCODE_APP_MIN_VERSION,
+    runtimes: ['core'], osc7501: true, minZcodeAppVersion: readToolchains().ZCODE_APP_MIN_VERSION,
     capabilities: ['core', 'osc7501', 'catalogFile', 'prepareIsolated', 'checkDesktop'] });
   const { HOME, ...withoutHome } = env;
   const help = await exec(link, ['--help'], { env: withoutHome, cwd: root });
   assert.match(help.stdout, /--runtime-dir.*--skip-desktop-inspect/);
+  assert.match(help.stdout, /--runtime core/);
+  for (const rejected of ['tui', 'auto']) {
+    await assert.rejects(exec(link, ['--runtime', rejected], { env, cwd: root }), { code: 1, stderr: /Use runtime core/ });
+  }
   for (const args of [['--runtime-dir'], ['--runtime-dir', '--version'], ['--app-bundle'], ['--app-bundle', '--help']]) {
     await assert.rejects(exec(link, args, { env, cwd: root }), { code: 1, stderr: /Invalid command arguments/ });
   }

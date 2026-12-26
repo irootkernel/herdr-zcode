@@ -136,7 +136,7 @@ function runInstalledSession({ binary, args, env, stdinText, signalAfterText, si
   });
 }
 
-test('installed candidate survives multi-session Core and TUI turns, crashes, and signal storms with zero leaked PIDs, scratch dirs, or auth files', async t => {
+test('installed candidate survives multi-session Core turns, crashes, and signal storms with zero leaked PIDs, scratch dirs, or auth files', async t => {
   const scratch = await createTestScratch(t, 'hz-release-soak-');
   const snap = join(scratch, 'snapshot');
   const build = join(scratch, 'build');
@@ -163,12 +163,12 @@ test('installed candidate survives multi-session Core and TUI turns, crashes, an
   const scenarios = [
     { id: 1, runtime: 'core', scenario: 'projected-auth', prompt: 'turn one\n', expectedCode: 0, nonInteractive: true },
     { id: 2, runtime: 'core', scenario: 'projected-auth', prompt: 'turn two\n', expectedCode: 0, nonInteractive: true },
-    { id: 3, runtime: 'tui', scenario: 'projected-auth', prompt: 'tui turn\n', expectedCode: 0, nonInteractive: false },
+    { id: 3, runtime: undefined, scenario: 'projected-auth', prompt: 'default core turn\n', expectedCode: 0, nonInteractive: false },
     { id: 4, runtime: 'core', scenario: 'crash', prompt: 'crash turn\n', expectedCode: 1, nonInteractive: true },
     { id: 5, runtime: 'core', scenario: 'quota', prompt: 'quota turn\n', expectedCode: 1, nonInteractive: true },
     { id: 6, runtime: 'core', scenario: 'projected-auth', prompt: 'hang\n', signalAfter: '\x1b]7501;state=working\x07', signal: 'SIGHUP', expectedCode: 129, nonInteractive: true },
     { id: 7, runtime: 'core', scenario: 'projected-auth', prompt: 'hang\n', signalAfter: '\x1b]7501;state=working\x07', signal: 'SIGTERM', expectedCode: 143, nonInteractive: true },
-    { id: 8, runtime: 'tui', scenario: 'projected-auth', prompt: 'hang\n', signalAfter: 'Type /help', signal: 'SIGTERM', expectedCode: 143, nonInteractive: false },
+    { id: 8, runtime: 'core', scenario: 'projected-auth', prompt: 'hang\n', signalAfter: 'Type /help', signal: 'SIGTERM', expectedCode: 143, nonInteractive: false },
   ];
 
   const authFiles = [];
@@ -186,7 +186,7 @@ test('installed candidate survives multi-session Core and TUI turns, crashes, an
     return runInstalledSession({
       binary,
       args: [
-        '--runtime', item.runtime,
+        ...(item.runtime ? ['--runtime', item.runtime] : []),
         '--app-bundle', bundle,
         '--skip-desktop-inspect',
         '--runtime-dir', runtimeTmp,

@@ -29,7 +29,6 @@
     "lib/desktop-keychain.mjs",
     "lib/desktop-runtime.mjs",
     "lib/prepare-isolated.mjs",
-    "lib/herdr-reporter.mjs",
     "README.md",
     "HERDR.md",
     "GLOBAL-SETUP.md",
@@ -43,8 +42,6 @@
     "prepack": "node scripts/check-toolchain.mjs",
     "test": "make test",
     "test:live-account": "node scripts/check-toolchain.mjs && node tests/live-account.mjs --authorize-live",
-    "test:live-herdr": "node scripts/check-toolchain.mjs && node tests/live-herdr-app.mjs --authorize-live",
-    "test:live-herdr-core": "node scripts/check-toolchain.mjs && node tests/live-herdr-core.mjs --authorize-live",
-    "test:live-reporter": "node scripts/check-toolchain.mjs && node tests/live-herdr-reporter.mjs --authorize-herdr"
+    "test:live-herdr-core": "node scripts/check-toolchain.mjs && node tests/live-herdr-core.mjs --authorize-live"
   }
 }

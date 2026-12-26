@@ -86,6 +86,8 @@ test('dirty-worktree-safe snapshot tarball packs, installs cleanly, matches mani
 
   assert.match(qualified.archiveSHA256, /^[0-9a-f]{64}$/);
   assert.match(qualified.runtimeFingerprintSHA256, /^[0-9a-f]{64}$/);
+  assert.equal(qualified.pkg.files.length, 25);
+  assert.equal(qualified.expectedFiles.length, 27);
   for (const forbiddenPrefix of ['tests/', 'docs/roadmap/', 'docs/todo/', '.gaori/', '.mulgae/', '.podway/']) {
     assert.equal(
       qualified.expectedFiles.some(entry => entry.startsWith(forbiddenPrefix)),
@@ -123,7 +125,7 @@ test('dirty-worktree-safe snapshot tarball packs, installs cleanly, matches mani
   assert.deepEqual(versionJson, {
     name: 'herdr-zcode',
     version: qualified.pkg.version,
-    runtimes: ['tui', 'core'],
+    runtimes: ['core'],
     osc7501: true,
     minZcodeAppVersion: versions.ZCODE_APP_MIN_VERSION,
     capabilities: ['core', 'osc7501', 'catalogFile', 'prepareIsolated', 'checkDesktop'],
@@ -134,7 +136,12 @@ test('dirty-worktree-safe snapshot tarball packs, installs cleanly, matches mani
     env: isolatedEnv,
     timeout: 15000,
   })).stdout;
-  assert.match(helpOut, /--runtime <tui\|core>/);
+  assert.match(helpOut, /--runtime core/);
+  await assert.rejects(exec(targetBinary, ['--runtime', 'tui'], {
+    cwd: emptyHome,
+    env: isolatedEnv,
+    timeout: 15000,
+  }), { code: 1, stderr: /Use runtime core/ });
 
   const desktopCheck = JSON.parse((await exec(targetBinary, ['--check-desktop', '--json', '--app-bundle', bundle], {
     cwd: emptyHome,

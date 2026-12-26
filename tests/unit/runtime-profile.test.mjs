@@ -4,36 +4,35 @@ import { EventEmitter } from 'node:events';
 import { main, parseArgs } from '../../bin/herdr-zcode-app.mjs';
 import { AppServerController } from '../../lib/app-server-controller.mjs';
 import { classifyFailure } from '../../lib/error-classification.mjs';
-import { createRuntimeProfile, resolveRuntime } from '../../lib/runtime-profile.mjs';
+import { createRuntimeProfile, INPUT_REQUIRED, mapCanonicalToLegacyState, resolveRuntime, RUNTIMES } from '../../lib/runtime-profile.mjs';
 
-test('runtime selection resolves core inside herdr-core, accepts explicit flags, and rejects missing or invalid values', async () => {
-  assert.equal(parseArgs([], {}).runtime, 'tui');
+test('runtime selection unconditionally resolves core, accepts explicit core, and rejects missing or invalid values', async () => {
+  assert.deepEqual(RUNTIMES, ['core']);
+  assert.equal(parseArgs([]).runtime, 'core');
+  assert.equal(parseArgs([], {}).runtime, 'core');
   assert.equal(parseArgs([], { HC_TERMINAL_ID: 't7' }).runtime, 'core');
-  assert.equal(parseArgs([], { HC_TERMINAL_ID: 't7', HERDR_ENV: '0' }).runtime, 'core');
-  assert.equal(parseArgs([], { HC_TERMINAL_ID: '' }).runtime, 'tui');
-  assert.equal(parseArgs([], { HC_TERMINAL_ID: '   ' }).runtime, 'tui');
-  assert.equal(parseArgs([], { HERDR_ENV: '1' }).runtime, 'tui');
-  assert.equal(parseArgs([], { HC_TERMINAL_ID: 't7', HERDR_ENV: '1' }).runtime, 'tui');
-  assert.equal(parseArgs(['--runtime', 'tui'], { HC_TERMINAL_ID: 't7' }).runtime, 'tui');
-  assert.equal(parseArgs(['--runtime', 'core'], { HERDR_ENV: '1' }).runtime, 'core');
-  assert.equal(resolveRuntime(undefined), 'tui');
-  assert.equal(resolveRuntime(undefined, { HC_TERMINAL_ID: 7 }), 'tui');
-  assert.equal(resolveRuntime(undefined, { HC_TERMINAL_ID: true }), 'tui');
-  assert.equal(resolveRuntime(undefined, { HC_TERMINAL_ID: {} }), 'tui');
-  assert.equal(resolveRuntime(undefined, { HC_TERMINAL_ID: 't7' }), 'core');
-  for (const explicit of ['auto', '', null, 'invalid']) {
-    assert.throws(() => resolveRuntime(explicit, { HC_TERMINAL_ID: 't7' }), { message: 'Use runtime tui or core' });
+  assert.equal(parseArgs([], { HERDR_ENV: '1' }).runtime, 'core');
+  assert.equal(parseArgs([], { HC_TERMINAL_ID: 't7', HERDR_ENV: '1' }).runtime, 'core');
+  assert.equal(parseArgs(['--runtime', 'core']).runtime, 'core');
+  assert.equal(resolveRuntime(undefined), 'core');
+  assert.equal(resolveRuntime('core'), 'core');
+  for (const explicit of ['tui', 'auto', '', null, 'invalid']) {
+    assert.throws(() => resolveRuntime(explicit), { message: 'Use runtime core' });
+    assert.throws(() => createRuntimeProfile(explicit), { message: 'Use runtime core' });
   }
-  for (const args of [['--runtime'], ['--runtime', ''], ['--runtime', 'auto'], ['--runtime', 'invalid'], ['--runtime', '--help']]) {
-    assert.throws(() => parseArgs(args, { HC_TERMINAL_ID: 't7' }), { message: 'Use runtime tui or core' });
+  for (const args of [['--runtime'], ['--runtime', ''], ['--runtime', 'tui'], ['--runtime', 'auto'], ['--runtime', 'invalid'], ['--runtime', '--help']]) {
+    assert.throws(() => parseArgs(args), { message: 'Use runtime core' });
   }
-  let error = '';
-  assert.equal(await main({ argv: ['--runtime', 'auto'], env: { HC_TERMINAL_ID: 't7' }, errorOutput: { write: text => { error += text; } } }), 1);
-  assert.equal(error, 'Use runtime tui or core\n');
+  for (const rejected of ['tui', 'auto']) {
+    let error = '';
+    assert.equal(await main({ argv: ['--runtime', rejected], env: { HC_TERMINAL_ID: 't7' }, errorOutput: { write: text => { error += text; } } }), 1);
+    assert.equal(error, 'Use runtime core\n');
+  }
   let help = '';
   assert.equal(await main({ argv: ['--help'], env: {}, output: { write: text => { help += text; } } }), 0);
-  assert.match(help, /--runtime <tui\|core>/);
-  assert.match(help, /When --runtime is omitted, core is selected inside herdr-core \(HC_TERMINAL_ID set and HERDR_ENV!=1\) and tui otherwise\./);
+  assert.match(help, /--runtime core/);
+  assert.match(help, /always runs on the single core runtime/);
+  assert.doesNotMatch(help, /--runtime <tui\|core>/);
 });
 
 test('failure classification uses structured priority and emits safe diagnostics', () => {
@@ -63,15 +62,16 @@ test('failure classification uses structured priority and emits safe diagnostics
   });
 });
 
-test('canonical turn outcomes leave legacy TUI ready and clear when a new turn starts', async () => {
+test('canonical turn outcomes map cleanly to status() and state() and clear when a new turn starts', async () => {
   const client = new EventEmitter();
   client.handle = () => {};
   client.request = async () => ({ accepted: true, sessionId: 'session' });
   const reports = [];
-  const profile = createRuntimeProfile('tui', { adapters: {
-    createHerdrReporter: () => ({ report: (...args) => reports.push(args), close() {} }),
-  } });
-  const controller = new AppServerController({ client, reporter: profile.createReporter(), output: () => {} });
+  const reporter = {
+    report: (snapshot, unavailable) => reports.push([mapCanonicalToLegacyState(snapshot, unavailable), snapshot.message, snapshot.sessionId]),
+    close() {},
+  };
+  const controller = new AppServerController({ client, reporter, output: () => {} });
   const event = (type, payload, turnId) => controller.event({
     method: 'session/event', params: { type, payload, sessionId: 'session', turnId },
   });
@@ -146,10 +146,10 @@ test('explicit send rejection retains canonical failure while ambiguous transpor
     client.handle = () => {};
     client.request = async () => { throw Object.assign(new Error('send failed'), { failure }); };
     const reports = [];
-    const profile = createRuntimeProfile('tui', { adapters: {
-      createHerdrReporter: () => ({ report: (...args) => reports.push(args) }),
-    } });
-    const controller = new AppServerController({ client, reporter: profile.createReporter(), output: () => {} });
+    const reporter = {
+      report: (snapshot, unavailable) => reports.push([mapCanonicalToLegacyState(snapshot, unavailable), snapshot.message, snapshot.sessionId]),
+    };
+    const controller = new AppServerController({ client, reporter, output: () => {} });
     controller.attach('session');
     controller.prompt('work');
     await controller.done;
@@ -158,5 +158,6 @@ test('explicit send rejection retains canonical failure while ambiguous transpor
     assert.equal(controller.status().diagnostic, failure?.diagnostic ?? '');
     assert.equal(controller.state(), 'unknown');
     assert.equal(reports.at(-1)[0], 'unknown');
+    assert.equal(mapCanonicalToLegacyState({ state: 'blocked', message: INPUT_REQUIRED }, false), 'blocked');
   }
 });
