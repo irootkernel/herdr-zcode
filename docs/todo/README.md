@@ -6,7 +6,6 @@ This directory holds temporary execution source-of-truth (SOT) dossiers for adop
 
 | Epic | Execution dossier |
 | --- | --- |
-| [EPIC-005](../roadmap/README.md#epic-005-retire-legacy-herdr-tui-runtime-and-finalize-single-herdr-core-v020-package) | [TODO-HERDR-CORE-SINGLE-RUNTIME.md](TODO-HERDR-CORE-SINGLE-RUNTIME.md) |
 
 ## Lifecycle rule
 
