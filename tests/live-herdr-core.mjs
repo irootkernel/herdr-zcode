@@ -19,16 +19,22 @@ const epicKillBudget = 150;
 const killObservationLimit = 1000;
 const installedModel = 'account:zai-individual-coding-plan/GLM-5.4';
 const MIN_HC_VERSION = '0.1.20';
+const MIN_INSTALLED_APP_VERSION = readToolchains().ZCODE_APP_MIN_VERSION;
+const semverPattern = /^\d+\.\d+\.\d+$/;
 const hcVersionPattern = /^hc (\d+\.\d+\.\d+)$/;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
+function semverAtLeast(version, minimum) {
+  if (!semverPattern.test(version) || !semverPattern.test(minimum)) return false;
+  const observed = version.split('.').map(BigInt);
+  const required = minimum.split('.').map(BigInt);
+  const difference = observed.findIndex((part, index) => part !== required[index]);
+  return difference < 0 || observed[difference] >= required[difference];
+}
+
 function parseHcVersion(raw) {
   const match = hcVersionPattern.exec(raw.trim());
-  if (!match) return null;
-  const observed = match[1].split('.').map(BigInt);
-  const required = MIN_HC_VERSION.split('.').map(BigInt);
-  const difference = observed.findIndex((part, index) => part !== required[index]);
-  if (difference >= 0 && observed[difference] < required[difference]) return null;
+  if (!match || !semverAtLeast(match[1], MIN_HC_VERSION)) return null;
   return match[1];
 }
 
@@ -300,7 +306,8 @@ async function run(signal) {
     // The launcher enforces the pinned minimum before a session can report idle.
     check(/^\d+\.\d+\.\d+$/.test(appVersion.trim()), 'Could not read the installed ZCode Desktop version');
     if (installed) {
-      check(appVersion.trim() === '4.0.0', 'Installed candidate certification requires ZCode Desktop 4.0.0');
+      check(semverAtLeast(appVersion.trim(), MIN_INSTALLED_APP_VERSION),
+        `Installed candidate certification requires ZCode Desktop ${MIN_INSTALLED_APP_VERSION} or newer`);
       prepared = await prepareInstalledInputs(binary, root, bundle, auth, appVersion.trim(), options);
     } else if (authSource === undefined) await projectDesktopAccount(bundle, executable, auth);
     signal.throwIfAborted();

@@ -19,7 +19,7 @@ import { readToolchains } from '../../lib/toolchain.mjs';
 import { createTestScratch } from '../helpers/scratch.mjs';
 
 const providerId = 'account:zai-individual-coding-plan';
-const selected = { providerId, modelId: 'GLM-5.3' };
+const selected = { providerId, modelId: 'GLM-5.4' };
 const request = { providerId, accountAccess: { type: 'zhipu-account', mode: 'individual-coding-plan', accountType: 'zai' } };
 const digest = text => createHash('sha256').update(text).digest('hex');
 function explicitFixture(revision = 48) {
@@ -46,7 +46,7 @@ async function fixture(t) {
   await writeFile(executable, '#!/bin/sh\nprintf \'%s\\n\' \'' + runtime.replaceAll("'", "'\\''") + "'\n", { mode: 0o755 });
   await writeFile(join(appBundle, 'Contents/Info.plist'), '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>' + pins.ZCODE_APP_MIN_VERSION + '</string><key>CFBundleVersion</key><string>fixture-build</string></dict></plist>');
   await writeFile(join(appBundle, 'Contents/Resources/glm/zcode.cjs'), '// test');
-  const catalog = { revision: 31, config: { providerConfigRules: { providerRules: [{ providerId, config: { builtinModelIds: ['GLM-5.3', 'GLM-5.3-Flash'], access: request.accountAccess } }] } } };
+  const catalog = { revision: 31, config: { providerConfigRules: { providerRules: [{ providerId, config: { builtinModelIds: ['GLM-5.4', 'GLM-5.3', 'GLM-5.3-Flash'], access: request.accountAccess } }] } } };
   await writeFile(catalogPath, JSON.stringify(catalog));
   const setting = { providerFamilyDomain: 'zai', providerFamilyConnectionSelections: { zai: { kind: 'individual-coding-plan' } } };
   await writeFile(join(directory, 'setting.json'), JSON.stringify(setting));
@@ -68,7 +68,7 @@ test('Desktop account uses exact model and path-qualified catalog revision witho
   const before = await readFile(f.credentialsPath, 'utf8');
   const account = await desktopAccount(f.catalogPath, f.options);
   assert.deepEqual(account.selection, selected);
-  assert.equal(DEFAULT_MODEL, providerId + '/GLM-5.3');
+  assert.equal(DEFAULT_MODEL, providerId + '/GLM-5.4');
   assert.equal(account.config.basedOnZCodeBuiltinRevision, `zcode-builtin:31:${digest(resolve(f.catalogPath))}`);
   assert.equal(JSON.stringify(account.config).includes('fixture-api-secret'), false);
   assert.deepEqual(await account.runtimeHeaders(request), { headersApplied: true, requestAuth: { apiKey: 'fixture-api-secret' } });
@@ -242,11 +242,12 @@ test('runtime binds a per-executor public catalog path and cleans up without tou
 
 test('Desktop runtime prefers the newer catalog from the matching ZCode cache', async t => {
   const f = await fixture(t);
-  const appVersion = '4.0.0';
+  const appVersion = '4.2.1';
   const plist = join(f.appBundle, 'Contents/Info.plist');
   await writeFile(plist, (await readFile(plist, 'utf8')).replace(readToolchains().ZCODE_APP_MIN_VERSION, appVersion));
-  const bundled = { schemaVersion: 1, ...f.catalog, revision: 44 };
+  const bundled = structuredClone({ schemaVersion: 1, ...f.catalog, revision: 44 });
   bundled.config.modelConfigRules = {};
+  bundled.config.providerConfigRules.providerRules[0].config.builtinModelIds = ['GLM-5.3', 'GLM-5.3-Flash'];
   await writeFile(f.catalogPath, JSON.stringify(bundled));
   const active = structuredClone(bundled);
   active.revision = 48;
@@ -257,7 +258,7 @@ test('Desktop runtime prefers the newer catalog from the matching ZCode cache', 
   const cachePath = (origin, version = appVersion) => join(base, version, `endpoint-${digest(origin).slice(0, 32)}`, 'zcode-builtin.json');
   const official = cachePath('https://zcode.z.ai');
   const alternate = cachePath('https://other.example');
-  for (const [path, revision] of [[official, 48], [alternate, 90], [cachePath('https://zcode.z.ai', '4.1.0'), 100]]) {
+  for (const [path, revision] of [[official, 48], [alternate, 90], [cachePath('https://zcode.z.ai', '4.3.0'), 100]]) {
     await mkdir(join(path, '..'), { recursive: true });
     await writeFile(path, JSON.stringify({ ...active, revision }));
   }
@@ -719,7 +720,7 @@ test('explicit catalog binds identical bytes and honors projected model and effo
     ['Core in place with explicit model and max', 'core', false, [...model, '--reasoning-effort', 'max'], {}, 'GLM-5.4 (reasoning: max)'],
     ['Core private copy with only model', 'core', true, model, {}, 'GLM-5.4 (reasoning: max)'],
     ['fresh defaults', 'core', true, [], preserve, 'GLM-5.3 (reasoning: high)'],
-    ['effort only', 'core', false, ['--reasoning-effort', 'high'], effortOnly, 'GLM-5.3 (reasoning: high)'],
+    ['effort only', 'core', false, ['--reasoning-effort', 'high'], effortOnly, 'GLM-5.4 (reasoning: high)'],
   ]) {
     await t.test(name, async t => {
       const result = await projectedEntrypoint(t, { explicit, runtimeName, copy, extraArgs, fakeEnv, nonInteractive: name !== 'Core private copy with only model' });

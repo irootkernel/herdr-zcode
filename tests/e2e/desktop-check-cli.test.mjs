@@ -17,7 +17,7 @@ const shell = value => "'" + value.replaceAll("'", "'\\''") + "'";
 const catalog = { schemaVersion: 1, revision: 44, config: { modelConfigRules: {}, providerConfigRules: {
   providerRules: [{ providerId: 'account:zai-individual-coding-plan', config: {
     access: { type: 'zhipu-account', accountType: 'zai', mode: 'individual-coding-plan' },
-    api: { type: 'anthropic', baseUrl: 'https://fixture.invalid/coding-plan' }, builtinModelIds: ['GLM-5.3'],
+    api: { type: 'anthropic', baseUrl: 'https://fixture.invalid/coding-plan' }, builtinModelIds: ['GLM-5.4'],
   } }],
 } } };
 
@@ -50,7 +50,7 @@ exec ${shell(process.execPath)} "$@"
   return { env: { ...f.env, NVM_DIR: nvm }, nodeMarker };
 }
 
-async function bundleFixture(root, name, { app = '4.0.0', build = '<string>fixture-build</string>', guardNode, probeNode = '20.19.0' } = {}) {
+async function bundleFixture(root, name, { app = '4.2.1', build = '<string>fixture-build</string>', guardNode, probeNode = '20.19.0' } = {}) {
   const bundle = join(root, name);
   const executable = join(bundle, 'Contents/MacOS/ZCode');
   const appServer = join(bundle, 'Contents/Resources/glm/zcode.cjs');
@@ -126,7 +126,7 @@ test('installed Desktop check reports compatible from a minimal environment with
   const d = await bundleFixture(f.root, 'ZCode "quoted" \\ unicode-한글\n.app');
   const result = await run(f, args(d.bundle), 0, { ...f.env, HOME: '', HERDR_ZCODE_APP_BUNDLE: '/missing-decoy.app',
     PERL5OPT: '-CA', PERL_UNICODE: 'A' });
-  assert.deepEqual(result, { compatible: true, appVersion: '4.0.0', build: 'fixture-build', minZcodeAppVersion: minimum,
+  assert.deepEqual(result, { compatible: true, appVersion: '4.2.1', build: 'fixture-build', minZcodeAppVersion: minimum,
     appBundle: d.bundle, nodeVersion: '20.19.0', electronVersion: '44.7.0' });
   await access(d.probeMarker);
   await assert.rejects(access(d.marker), { code: 'ENOENT' });
@@ -153,15 +153,15 @@ test('installed Desktop check validates usage and bundle failures in order', asy
   const invalidVersion = await bundleFixture(f.root, 'Invalid app version.app', { app: 'invalid-version' });
   await failure(f, args(invalidVersion.bundle), 'app_bundle_invalid', invalidVersion.bundle, null);
   const invalidBuild = await bundleFixture(f.root, 'Invalid build.app', { build: '<integer>19</integer>' });
-  await failure(f, args(invalidBuild.bundle), 'app_bundle_invalid', invalidBuild.bundle, '4.0.0');
+  await failure(f, args(invalidBuild.bundle), 'app_bundle_invalid', invalidBuild.bundle, '4.2.1');
   const invalidExecutable = await bundleFixture(f.root, 'Invalid executable.app');
   await chmod(invalidExecutable.executable, 0o644);
-  await failure(f, args(invalidExecutable.bundle), 'app_bundle_invalid', invalidExecutable.bundle, '4.0.0');
+  await failure(f, args(invalidExecutable.bundle), 'app_bundle_invalid', invalidExecutable.bundle, '4.2.1');
   const invalidRules = await bundleFixture(f.root, 'Missing Coding Plan rule.app');
   const rules = structuredClone(catalog);
   rules.config.providerConfigRules.providerRules = [];
   await writeFile(invalidRules.catalogPath, JSON.stringify(rules));
-  await failure(f, args(invalidRules.bundle), 'app_bundle_invalid', invalidRules.bundle, '4.0.0');
+  await failure(f, args(invalidRules.bundle), 'app_bundle_invalid', invalidRules.bundle, '4.2.1');
 });
 
 test('installed Desktop check treats a literal 0 bundle environment path as a path', async t => {
@@ -178,12 +178,12 @@ test('installed Desktop check reports safe metadata when its bootstrap helper is
   const invalid = await bundleFixture(f.root, 'Invalid build.app', { build: '<integer>19</integer>' });
   const missing = join(f.root, 'Absent.app');
   await rm(join(f.packageDir, 'scripts/desktop-bootstrap.pl'));
-  await failure(f, args(d.bundle), 'embedded_runtime_invalid', d.bundle, '4.0.0', {
+  await failure(f, args(d.bundle), 'embedded_runtime_invalid', d.bundle, '4.2.1', {
     env: { ...f.env, HOME: '', HERDR_ZCODE_APP_BUNDLE: '/missing-decoy.app' },
   });
-  await failure(f, ['--check-desktop', '--app-bundle', d.bundle], 'invalid_arguments', d.bundle, '4.0.0');
+  await failure(f, ['--check-desktop', '--app-bundle', d.bundle], 'invalid_arguments', d.bundle, '4.2.1');
   await failure(f, args(missing), 'app_bundle_missing', missing, null);
-  await failure(f, args(invalid.bundle), 'app_bundle_invalid', invalid.bundle, '4.0.0');
+  await failure(f, args(invalid.bundle), 'app_bundle_invalid', invalid.bundle, '4.2.1');
   await failure(f, args(old.bundle), 'app_version_below_minimum', old.bundle, '0.0.1');
   for (const fixture of [d, old, invalid]) {
     await assert.rejects(access(fixture.probeMarker), { code: 'ENOENT' });
@@ -195,16 +195,16 @@ test('installed Desktop check handles unavailable, below-floor and noisy embedde
   const f = await installFixture(t);
   const unlaunchable = await bundleFixture(f.root, 'Unlaunchable ZCode.app');
   await writeFile(unlaunchable.executable, '#!/missing-interpreter\nexit 99\n');
-  await failure(f, args(unlaunchable.bundle), 'embedded_runtime_invalid', unlaunchable.bundle, '4.0.0');
+  await failure(f, args(unlaunchable.bundle), 'embedded_runtime_invalid', unlaunchable.bundle, '4.2.1');
   const spoofed = await bundleFixture(f.root, 'Malformed success.app');
   await writeFile(spoofed.executable, '#!/bin/sh\nprintf \'%s\\n\' \'{"compatible":true}\'\n');
-  await failure(f, args(spoofed.bundle), 'embedded_runtime_invalid', spoofed.bundle, '4.0.0');
+  await failure(f, args(spoofed.bundle), 'embedded_runtime_invalid', spoofed.bundle, '4.2.1');
 
   const guard = await bundleFixture(f.root, 'Old bootstrap Node.app', { guardNode: '19.9.0' });
-  await failure(f, args(guard.bundle), 'embedded_runtime_invalid', guard.bundle, '4.0.0');
+  await failure(f, args(guard.bundle), 'embedded_runtime_invalid', guard.bundle, '4.2.1');
   await assert.rejects(access(guard.probeMarker), { code: 'ENOENT' });
   const oldProbe = await bundleFixture(f.root, 'Old probe Node.app', { probeNode: '19.9.0' });
-  await failure(f, args(oldProbe.bundle), 'embedded_runtime_invalid', oldProbe.bundle, '4.0.0');
+  await failure(f, args(oldProbe.bundle), 'embedded_runtime_invalid', oldProbe.bundle, '4.2.1');
   await access(oldProbe.probeMarker);
 
   const stalled = await bundleFixture(f.root, 'Stalled ZCode.app');
@@ -216,7 +216,7 @@ printf 'untrusted error' >&2
 trap '' TERM
 /bin/sleep 60
 `);
-  await failure(f, args(stalled.bundle), 'embedded_runtime_invalid', stalled.bundle, '4.0.0');
+  await failure(f, args(stalled.bundle), 'embedded_runtime_invalid', stalled.bundle, '4.2.1');
   const pid = Number(await readFile(pidFile, 'utf8'));
   assert.ok(Number.isSafeInteger(pid) && pid > 1);
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
@@ -245,17 +245,17 @@ test('installed bootstrap reports an unreadable bundled catalog before the versi
 test('installed bootstrap rejects spoofed result fields with non-string JSON types or blank Electron version', async t => {
   const f = await installFixture(t);
   const d = await bundleFixture(f.root, 'Typed JSON fields.app', { build: '<string>42</string>' });
-  const success = { compatible: true, appVersion: '4.0.0', build: '42', minZcodeAppVersion: minimum,
+  const success = { compatible: true, appVersion: '4.2.1', build: '42', minZcodeAppVersion: minimum,
     appBundle: d.bundle, nodeVersion: '20.19.0', electronVersion: '44.7.0' };
   async function spoof(result, code) {
     await writeFile(d.executable, `#!/bin/sh\nprintf '%s\\n' ${shell(JSON.stringify(result))}\nexit ${code}\n`);
-    await failure(f, args(d.bundle), 'embedded_runtime_invalid', d.bundle, '4.0.0');
+    await failure(f, args(d.bundle), 'embedded_runtime_invalid', d.bundle, '4.2.1');
   }
   for (const override of [{ build: 42 }, { electronVersion: true }, { electronVersion: {} }, { electronVersion: ' \uFEFF ' }]) {
     await spoof({ ...success, ...override }, 0);
   }
   await spoof({ compatible: false, reason: 'app_bundle_invalid', message: 'ZCode Desktop bundle has missing or invalid required metadata or files.',
-    appVersion: '4.0.0', minZcodeAppVersion: minimum, appBundle: d.bundle, extra: 'unsolicited' }, 1);
+    appVersion: '4.2.1', minZcodeAppVersion: minimum, appBundle: d.bundle, extra: 'unsolicited' }, 1);
 });
 
 test('direct JS Desktop check reports invalid arguments, malformed pins, and metadata before its mismatched Node guard', async t => {
@@ -264,14 +264,14 @@ test('direct JS Desktop check reports invalid arguments, malformed pins, and met
   const d = await bundleFixture(f.root, 'Direct JS.app');
   const old = await bundleFixture(f.root, 'Direct JS old.app', { app: '0.0.1' });
   const command = bundle => [f.entry, ...args(bundle)];
-  await failure(direct, [...command(d.bundle), '--runtime', 'core'], 'invalid_arguments', d.bundle, '4.0.0');
+  await failure(direct, [...command(d.bundle), '--runtime', 'core'], 'invalid_arguments', d.bundle, '4.2.1');
 
   const pinsPath = join(f.packageDir, 'toolchains.env');
   const declarations = await readFile(pinsPath, 'utf8');
   await writeFile(pinsPath, 'NODE_VERSION=invalid\n');
-  await failure(direct, command(d.bundle), 'embedded_runtime_invalid', d.bundle, '4.0.0', { min: null });
+  await failure(direct, command(d.bundle), 'embedded_runtime_invalid', d.bundle, '4.2.1', { min: null });
   await writeFile(pinsPath, declarations.replace(/^NODE_VERSION=.*$/m, 'NODE_VERSION=0.0.0'));
-  await failure(direct, command(d.bundle), 'embedded_runtime_invalid', d.bundle, '4.0.0');
+  await failure(direct, command(d.bundle), 'embedded_runtime_invalid', d.bundle, '4.2.1');
   await failure(direct, command(old.bundle), 'app_version_below_minimum', old.bundle, '0.0.1');
   await writeFile(old.catalogPath, '{invalid');
   await failure(direct, command(old.bundle), 'app_bundle_invalid', old.bundle, '0.0.1');
@@ -298,9 +298,9 @@ test('installed pinned nvm and dev doctor share compatible and failing Desktop c
     [installed.appVersion, installed.build, installed.minZcodeAppVersion, installed.appBundle, installed.nodeVersion, installed.electronVersion]);
 
   await writeFile(d.catalogPath, '{invalid');
-  await failure(f, args(d.bundle), 'app_bundle_invalid', d.bundle, '4.0.0', { env });
+  await failure(f, args(d.bundle), 'app_bundle_invalid', d.bundle, '4.2.1', { env });
   await assert.rejects(doctor(d.bundle), /missing or invalid required metadata or files/);
-  await failure(f, args(old.bundle), 'embedded_runtime_invalid', old.bundle, '4.0.0', { env });
+  await failure(f, args(old.bundle), 'embedded_runtime_invalid', old.bundle, '4.2.1', { env });
   await assert.rejects(doctor(old.bundle), /embedded runtime is unavailable or incompatible/);
 });
 
@@ -315,7 +315,7 @@ printf 'partial-probe-error' >&2
 trap '' TERM
 exec /bin/sleep 60
 `);
-  await failure({ ...f, bin: process.execPath }, [f.entry, ...args(d.bundle)], 'embedded_runtime_invalid', d.bundle, '4.0.0');
+  await failure({ ...f, bin: process.execPath }, [f.entry, ...args(d.bundle)], 'embedded_runtime_invalid', d.bundle, '4.2.1');
   const pid = Number(await readFile(d.probeMarker, 'utf8'));
   assert.ok(Number.isSafeInteger(pid) && pid > 1);
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });

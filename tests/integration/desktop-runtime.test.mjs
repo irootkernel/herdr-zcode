@@ -36,7 +36,7 @@ test('Desktop minimum gates startup and newer builds keep their reported runtime
   await writeFile(catalog, JSON.stringify({ schemaVersion: 1, revision: 1, config: { modelConfigRules: {},
     providerConfigRules: { providerRules: [{ providerId: 'account:zai-individual-coding-plan', config: {
       access: { type: 'zhipu-account', accountType: 'zai', mode: 'individual-coding-plan' },
-      api: { type: 'anthropic', baseUrl: 'https://fixture.invalid/api' }, builtinModelIds: ['GLM-5.3'],
+      api: { type: 'anthropic', baseUrl: 'https://fixture.invalid/api' }, builtinModelIds: ['GLM-5.4'],
     } }] },
   } }));
   const { ZCODE_APP_MIN_VERSION: minimum } = readToolchains();
@@ -48,7 +48,7 @@ test('Desktop minimum gates startup and newer builds keep their reported runtime
   await writeVersion('0.0.0', '1');
   await assert.rejects(prepareDesktopRuntime({ appBundle: bundle, tmpRoot: f.root }), /ZCode Desktop requires .* or newer/);
   assert.deepEqual(await readdir(f.root), before);
-  for (const app of ['3.9.99', '3.17.2', '3.18.1']) {
+  for (const app of ['3.18.2', '4.0.0', '4.2.0']) {
     await writeVersion(app, '1');
     await assert.rejects(inspectDesktop(bundle), { message: `ZCode Desktop requires ${minimum} or newer; found ${app} at ${executable}` });
   }

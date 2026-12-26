@@ -19,7 +19,7 @@ const event = (type, payload = {}, extra = {}) => send({ method: 'session/event'
 const reverse = (method, params, id = `server-${waiting.size + 1}`) => new Promise(resolve => {
   waiting.set(id, resolve); send({ id, method, params });
 });
-const available = ['GLM-5.3', 'GLM-5.4'].map(modelId => ({
+const available = ['GLM-5.4', 'GLM-5.3'].map(modelId => ({
   ref: { providerId: 'account:zai-individual-coding-plan', modelId },
   reasoning: { levels: [{ value: 'low' }, { value: 'high' }, { value: 'max' }], defaultLevel: 'max' },
 }));

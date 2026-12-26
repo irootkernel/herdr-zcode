@@ -19,7 +19,7 @@ import { createTestScratch } from '../helpers/scratch.mjs';
 const exec = promisify(execFile);
 const source = fileURLToPath(new URL('../../', import.meta.url));
 const versions = readToolchains();
-const app = '4.0.0';
+const app = '4.2.1';
 const providerId = 'account:zai-individual-coding-plan';
 const identity = 'fixture-user-visible-only-in-auth-file';
 const apiKey = 'fixture-key-visible-only-in-auth-file';
@@ -353,7 +353,7 @@ async function installLauncher(f, { stallProbe = false, runtimeNode } = {}) {
   const preload = join(f.root, 'test-electron.mjs');
   await Promise.all([executable, launcher, catalogPath].map(path => mkdir(dirname(path), { recursive: true })));
   await writeFile(join(f.appBundle, 'Contents/Info.plist'),
-    '<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>4.0.0</string><key>CFBundleVersion</key><string>fixture-1</string></dict></plist>');
+    '<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>4.2.1</string><key>CFBundleVersion</key><string>fixture-1</string></dict></plist>');
   await writeFile(launcher, 'throw new Error("app-server must not start");');
   await writeFile(catalogPath, f.bundled.bytes);
   await writeFile(preload, `import { writeFileSync } from 'node:fs';

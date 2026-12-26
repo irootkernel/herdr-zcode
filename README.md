@@ -8,7 +8,7 @@ herdr-zcode uses your existing ZCode Desktop account and tools. No separate API 
 
 You need:
 
-- macOS with ZCode Desktop 3.18.2 or later, normally in `/Applications/ZCode.app`. Keychain-backed accounts require Apple Silicon.
+- macOS with ZCode Desktop 4.2.1 or later, normally in `/Applications/ZCode.app`. Keychain-backed accounts require Apple Silicon.
 - A Z.AI Individual Coding Plan account signed in through ZCode Desktop.
 - [nvm](https://github.com/nvm-sh/nvm) with the exact Node.js version declared in `toolchains.env` when building or installing from the checkout.
 

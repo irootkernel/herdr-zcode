@@ -39,7 +39,7 @@ async function createDesktopBundleFixture(root, name = 'Deploy Fixture ZCode.app
           config: {
             access: CODING_PLAN_ACCESS,
             api: { type: 'anthropic', baseUrl: 'https://fixture.invalid/coding-plan' },
-            builtinModelIds: ['GLM-5.3', 'GLM-5.4'],
+            builtinModelIds: ['GLM-5.4', 'GLM-5.3'],
           },
         }],
       },
@@ -47,7 +47,7 @@ async function createDesktopBundleFixture(root, name = 'Deploy Fixture ZCode.app
   };
   await writeFile(
     join(bundle, 'Contents/Info.plist'),
-    `<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>4.0.0</string><key>CFBundleVersion</key><string>deploy-fixture</string></dict></plist>`,
+    `<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>4.2.1</string><key>CFBundleVersion</key><string>deploy-fixture</string></dict></plist>`,
   );
   await writeFile(launcher, 'process.exit(97);\n');
   await writeFile(catalogPath, JSON.stringify(catalog, null, 2) + '\n');
@@ -149,7 +149,7 @@ test('dirty-worktree-safe snapshot tarball packs, installs cleanly, matches mani
     timeout: 15000,
   })).stdout);
   assert.equal(desktopCheck.compatible, true);
-  assert.equal(desktopCheck.appVersion, '4.0.0');
+  assert.equal(desktopCheck.appVersion, '4.2.1');
 
   await writeFile(
     join(hostHome, '.zcode/v2/setting.json'),

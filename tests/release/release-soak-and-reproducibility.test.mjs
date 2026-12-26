@@ -72,7 +72,7 @@ async function createFakeSoakBundle(root, pidLogDir) {
           config: {
             access: CODING_PLAN_ACCESS,
             api: { type: 'anthropic', baseUrl: 'https://fixture.invalid/coding/plan' },
-            builtinModelIds: ['GLM-5.3', 'GLM-5.4'],
+            builtinModelIds: ['GLM-5.4', 'GLM-5.3'],
           },
         }],
       },
@@ -80,7 +80,7 @@ async function createFakeSoakBundle(root, pidLogDir) {
   };
   await writeFile(
     join(bundle, 'Contents/Info.plist'),
-    '<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>4.0.0</string><key>CFBundleVersion</key><string>soak-1</string></dict></plist>',
+    '<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>4.2.1</string><key>CFBundleVersion</key><string>soak-1</string></dict></plist>',
   );
   await writeFile(launcher, '// soak launcher placeholder\n');
   await writeFile(catalogPath, JSON.stringify(catalog));
