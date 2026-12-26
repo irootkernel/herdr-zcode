@@ -1,6 +1,6 @@
 ---
 name: use-herdr-zcode
-description: Operate the herdr-zcode executor in a terminal, an assigned Herdr TUI pane or tab, or herdr-core, including Tether-supervised sessions and Rendezvous Room collaboration. Use for authorized ZCode executor launches, task delivery, status, interaction handling, cancellation, and session recovery.
+description: Operate the herdr-zcode executor in a terminal or herdr-core, including Tether-supervised sessions and Rendezvous Room collaboration. Use for authorized ZCode executor launches, task delivery, status, interaction handling, cancellation, and session recovery.
 ---
 
 # Use herdr-zcode
@@ -15,9 +15,8 @@ Resolve the intended `herdr-zcode` executable (normally `"$HOME/.local/bin/herdr
 
 - Primary workflow (`herdr-core`, `hc 0.1.20+`, calibrated against `hc 0.1.23`; live certification recorded separately): follow the sections below.
 - Isolated execution and projected credentials (`--auth-file`, `--consume-auth-file`, `--catalog-file`, `prepare-isolated`): read [herdr-core and isolated execution](references/herdr-core.md).
-- Legacy `herdr 0.9.5` TUI panes (`HERDR_ENV=1`): read [legacy herdr-tui](references/herdr-tui.md).
 
-When `--runtime` is omitted, `herdr-zcode` selects `core` automatically inside `herdr-core` (`HC_TERMINAL_ID` set and non-blank, with `HERDR_ENV` not equal to `1`) and `tui` otherwise. Pass `--runtime core` explicitly in automation and supervisor commands so runtime selection stays unambiguous; `--runtime auto` is rejected. Switching an omitted-`--runtime` call inside `herdr-core` from legacy `tui` to `core` writes OSC 7501 frames to stdout even without a TTY, fails `--non-interactive` startup when an explicit reasoning effort is unconfirmed, keeps startup `auth`/`quota`/`rate_limit` blocks observable for up to 5 seconds (unless interrupted), and skips session shutdown RPCs on `SIGHUP`/`SIGTERM`. Callers inside `herdr-core` that capture raw stdout or require legacy TUI teardown semantics must pass `--runtime tui` explicitly.
+`herdr-zcode` runs solely on the `core` runtime (`RUNTIMES = ['core']`, OSC 7501 reporting, `detached: false`, `fastTeardown: true`, `< 150ms` `SIGHUP`/`SIGTERM` reap). `--runtime` is optional: omitting it defaults unconditionally to `core` regardless of `HC_TERMINAL_ID` or `HERDR_ENV`. Explicit `--runtime core` is accepted (for example, in `mulgae` and supervisor commands), while `--runtime tui`, `--runtime auto`, and unknown values fail closed with exit code `1` (`Use runtime core`) before spawning `ZCode`. `core` writes OSC 7501 frames to stdout even without a TTY, fails `--non-interactive` startup when an explicit reasoning effort is unconfirmed, keeps startup `auth`/`quota`/`rate_limit` blocks observable for up to 5 seconds (unless interrupted), and skips session shutdown RPCs on `SIGHUP`/`SIGTERM`.
 
 Use the assigned working directory when starting from an ordinary terminal.
 
@@ -33,11 +32,11 @@ To resume, use the observed session ID and its original working directory. After
 herdr-zcode --cwd "$project_dir" --resume "$zcode_session"
 ```
 
-For a long interactive assignment, pass `--prompt-file "$task_file"` at startup or use one bracketed paste in a running TUI. Use an absolute `task_file` path for both forms. Ordinary piped input submits one turn per line.
+For a long interactive assignment, pass `--prompt-file "$task_file"` at startup or use one bracketed paste in an interactive terminal. Use an absolute `task_file` path for both forms. Ordinary piped input submits one turn per line.
 
 ## Work in herdr-core (primary)
 
-These examples target `hc 0.1.20+` (calibrated against `hc 0.1.23`; live certification recorded separately). Set `executor` to the absolute path of the installed `herdr-zcode` (normally `"$HOME/.local/bin/herdr-zcode"`) and `project_dir` to the task directory.
+These examples target `hc 0.1.20+` (calibrated against `hc 0.1.23`; live certification recorded separately). Set `executor` to the absolute path of the installed `herdr-zcode` (normally `"$HOME/.local/bin/herdr-zcode"`) and `project_dir` to the task directory. Name concurrent helpers consistently with `c-<role>-<id>` (display label `[C] <role>-<id>`).
 
 ### Start with the Desktop login
 
@@ -91,9 +90,7 @@ hc rm "$terminal"
 
 ## Handle interactive requests and finish
 
-These rules apply to both interactive `herdr-core` sessions and legacy `herdr-tui` panes.
-
-Use `/status` to see the session state, queue and background counts, and pending request IDs (`State: <state>; queued: <n>; pending: <ids|none>; background: <n>`). For each pending ID, read the full request block and any later `Updated proposed input` or `Child origin` for that request. Expand `--lines` on `hc read` (or `pane read --source recent-unwrapped` in legacy TUI) if any part is cut off. Base a decision on the current input, origin and options. If an update leaves those details unclear, leave the request pending for clarification or decline it within the user's authorization. Use the default `build` mode unless the user authorizes a different mode. Keep automatic approvals off. `guarded` automatically allows ordinary operations.
+Use `/status` to see the session state, queue and background counts, and pending request IDs (`State: <state>; queued: <n>; pending: <ids|none>; background: <n>`). For each pending ID, read the full request block and any later `Updated proposed input` or `Child origin` for that request. Expand `--lines` on `hc read` if any part is cut off. Base a decision on the current input, origin and options. If an update leaves those details unclear, leave the request pending for clarification or decline it within the user's authorization. Use the default `build` mode unless the user authorizes a different mode. Keep automatic approvals off. `guarded` automatically allows ordinary operations.
 
 | Input | Action |
 | --- | --- |
@@ -104,11 +101,9 @@ Use `/status` to see the session state, queue and background counts, and pending
 | `/stop` | Request cancellation of active work, decline pending interactions and discard queued prompts. |
 | `/exit` | Cancel work, close the session and clean up the executor. |
 
-Handle a pending request within the user's authorization before sending new work. In `herdr-core`, plain `hc send` refuses input while `blocked` (exit code `9`), so keep `--force` off and enter pending approval or question responses in an attended TTY via `hc attach "$terminal"` on the verified owned terminal; when not `blocked`, `/status`, `/stop`, and `/exit` work via `hc send --json "$terminal" ...`. In legacy TUI, relay control commands via `pane send-text` + `pane send-keys` (see [legacy herdr-tui](references/herdr-tui.md)).
+Handle a pending request within the user's authorization before sending new work. In `herdr-core`, plain `hc send` refuses input while `blocked` (exit code `9`), so keep `--force` off and enter pending approval or question responses in an attended TTY via `hc attach "$terminal"` on the verified owned terminal; when not `blocked`, `/status`, `/stop`, and `/exit` work via `hc send --json "$terminal" ...`.
 
-Ctrl-C requests cancellation during active work and exits when idle. SIGTERM and SIGHUP take the cleanup path (`core` skips session shutdown RPCs for fast teardown; `tui` runs session shutdown RPCs). Wait for the terminal events after requesting a stop. Treat a timeout or `cancellation unconfirmed` as uncertain and inspect the owned processes before reuse.
-
-For legacy `herdr 0.9.5` TUI turn verification (`[turn completed]` vs `[turn completed: cancelled]` or `[turn failed]`) and clean `/exit` teardown before closing detached process groups, follow [legacy herdr-tui](references/herdr-tui.md).
+Ctrl-C requests cancellation during active work and exits when idle. SIGTERM and SIGHUP skip session shutdown RPCs and run fast teardown (`< 150ms`). Wait for the terminal events after requesting a stop. Treat a timeout or `cancellation unconfirmed` as uncertain and inspect the owned processes before reuse.
 
 ## Collaborate in Tether Rendezvous Rooms
 

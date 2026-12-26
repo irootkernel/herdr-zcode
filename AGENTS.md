@@ -61,7 +61,7 @@ Repository guidance for AI coding agents working in `herdr-zcode` (sole reposito
 
 ### Repository Index and Authorities
 
-- Purpose: thin ZCode app-server terminal executor for Herdr (macOS, Apple Silicon Keychain-backed Coding Plan accounts, TUI and Herdr Core OSC 7501 runtimes).
+- Purpose: thin ZCode app-server terminal executor for Herdr (macOS, Apple Silicon Keychain-backed Coding Plan accounts, Herdr Core OSC 7501 runtime).
 - `docs/README.md`: canonical documentation index, source-of-truth precedence (source code + automated tests are authoritative for runtime behavior), roadmap identity (`herdr-zcode:EPIC-###`, `herdr-zcode:TASK-###`), and TODO dossier lifecycle.
 - `docs/roadmap/README.md`: sole owner of Epic/Task IDs, order, dependencies, status, and Epic acceptance (`docs/todo/README.md`: temporary execution SOT dossiers).
 - `README.md`, `HERDR.md`, `GLOBAL-SETUP.md`, `skills/use-herdr-zcode/SKILL.md`: end-user usage, shared Herdr pane coordination, and paired executor skill.
@@ -77,7 +77,7 @@ Repository guidance for AI coding agents working in `herdr-zcode` (sole reposito
 
 ### Project-Specific Operating Rules
 
-- Never run live test scripts (`test:live-account`, `test:live-herdr`, `test:live-herdr-core`, `test:live-reporter` — requiring `--authorize-live` or `--authorize-herdr`) without explicit authorization.
+- Never run live test scripts (`test:live-account`, `test:live-herdr-core` — requiring `--authorize-live`) without explicit authorization.
 - Respect pinned toolchains in `toolchains.env` through `./dev` and `scripts/toolchain.sh`; do not mutate global npm or silently upgrade declared Node/npm versions.
 - Keep `package.json` (`files` array), `Makefile`, `TESTING.md`, `.gaori/tester.yaml`, automated tests, and canonical docs synchronized whenever runtime behavior, test stages, or packaged files change.
 - Never print, log, or commit Keychain credentials, isolated `auth.json` projections, or `.mulgae/local.yaml`.

@@ -1,6 +1,6 @@
 # Isolated execution and projected credentials
 
-This reference covers isolated `herdr-core` execution with projected credentials (`--auth-file`, `--consume-auth-file`, `--catalog-file`, and `prepare-isolated`), calibrated against `hc 0.1.23` (`hc 0.1.20+`; live certification recorded separately).
+This reference covers isolated `herdr-core` execution with projected credentials (`--auth-file`, `--consume-auth-file`, `--catalog-file`, and `prepare-isolated`), calibrated against `hc 0.1.23` (`hc 0.1.20+`; live certification recorded separately). `herdr-zcode` runs solely on the `core` runtime (`--runtime core` is optional because omitting `--runtime` defaults unconditionally to `core`; `--runtime tui` and `--runtime auto` fail closed with exit code `1`).
 
 For primary Desktop-login and external-supervisor `herdr-core` launches, readiness checks, OSC 7501 pure-stdout reporting, caller-variable scrubbing, multi-turn `hc send` rules, and `--outlive-parent` / `--force` guidance, see [Work in herdr-core (primary)](../SKILL.md#work-in-herdr-core-primary). For `$use-tether` Rendezvous Room discussions (`tether room wait` and `tether room turn --body-file`), see [Collaborate in Tether Rendezvous Rooms](../SKILL.md#collaborate-in-tether-rendezvous-rooms).
 
@@ -24,7 +24,7 @@ Read `authFile` and `catalogFile` from the successful receipt. Keep the account 
 
 ## Launch and send the first task
 
-Set `project_dir` and `allowed_tools` from the authorized task and `auth_file` and `catalog_file` from the receipt. Record the terminal address returned by `hc run`. If you add `--no-copy-catalog`, keep the catalog path and contents stable until the app-server exits. Add `--outlive-parent` only when the isolated terminal must survive its parent terminal exiting (by default in `hc 0.1.23`, it ends with its parent).
+Set `project_dir` and `allowed_tools` from the authorized task and `auth_file` and `catalog_file` from the receipt. Name concurrent isolated helpers consistently with `c-<role>-<id>` (display label `[C] <role>-<id>`). Record the terminal address returned by `hc run`. If you add `--no-copy-catalog`, keep the catalog path and contents stable until the app-server exits. Add `--outlive-parent` only when the isolated terminal must survive its parent terminal exiting (by default in `hc 0.1.23`, it ends with its parent).
 
 ```sh
 hc run --bg --json --cwd "$project_dir" --no-parent --no-notify -- "$executor" \

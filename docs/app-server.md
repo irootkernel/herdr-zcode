@@ -1,6 +1,6 @@
 # Development and architecture
 
-herdr-zcode is a line-oriented terminal client for ZCode Desktop's app-server. It uses Node.js standard libraries with no external npm dependencies. ZCode owns model execution, tools, native subagents, permissions, and conversation history. Herdr owns terminals (and legacy TUI panes); the coordinator assigns work and an independent evaluator accepts results.
+herdr-zcode is a line-oriented terminal client for ZCode Desktop's app-server. It uses Node.js standard libraries with no external npm dependencies. ZCode owns model execution, tools, native subagents, permissions, and conversation history. Herdr owns terminals; the coordinator assigns work and an independent evaluator accepts results.
 
 ## Develop locally
 
@@ -14,7 +14,7 @@ make test
 make test-deploy
 ```
 
-The offline Make gates use fake app-server and Herdr processes with temporary credentials. They do not require a Desktop account or consume model usage.
+The offline Make gates use fake app-server processes with temporary credentials. They do not require a Desktop account or consume model usage.
 
 For a real session, install ZCode Desktop on macOS and sign in to a Z.AI Individual Coding Plan account, then run:
 
@@ -39,14 +39,13 @@ To install a standalone copy of the checkout:
 | `lib/app-server-client.mjs` | Child process ownership, NDJSON transport, outbound RPC correlation, reverse requests, timeouts, and process termination. |
 | `lib/app-server-controller.mjs` | Session and turn state, prompt queues, interactions, background work, rendering, and cancellation. |
 | `lib/error-classification.mjs` | Classify failures as quota, rate limit, authentication, permission, or general errors and return safe diagnostics. |
-| `lib/runtime-profile.mjs` | Resolve the CLI runtime (explicit flag or `herdr-core` environment) and adapt canonical status to the legacy Herdr reporter. |
+| `lib/runtime-profile.mjs` | Resolve the single `core` runtime (`RUNTIMES = ['core']`, unconditional default or explicit `--runtime core`; reject other values), create the OSC 7501 reporter profile, and provide the interactive `/status` state display helper. |
 | `lib/desktop-runtime.mjs` | Resolve the installed Electron runtime, prepare a temporary public provider catalog, and isolate the child environment. |
 | `lib/desktop-catalog.mjs` | Validate explicit provider catalog files and compare their Coding Plan API rules with the trusted bundle. |
 | `lib/toolchain.mjs` | Enforce toolchain pins and inspect the Desktop bundle and embedded runtime for doctor and standalone diagnostics. |
 | `lib/prepare-isolated.mjs` | Prepare disposable projected inputs on the trusted host, with bounded credential acquisition and owned-output cleanup. |
 | `lib/desktop-account.mjs` | Load Desktop or projected credentials and share the account overlay, model validation, authentication responses, and stream redaction. |
 | `lib/desktop-keychain.mjs` | Verify the ZCode signer and read Keychain-backed Desktop credentials on Apple Silicon macOS. |
-| `lib/herdr-reporter.mjs` | Send asynchronous status reports for one wrapper's server socket and pane. |
 | `lib/osc7501-reporter.mjs` | Emit fixed state and block-kind frames for herdr-core. |
 
 ## Startup and protocol
@@ -55,7 +54,7 @@ Launch the app-owned Electron binary with `ELECTRON_RUN_AS_NODE=1` and the bundl
 
 Startup registers the account catalog revision, creates or resumes the session, configures any requested model and effort, and subscribes to session events. For an explicit model, a requested `$level` or `--reasoning-effort` accompanies the model in `session/setModel`. The response and subscription must report that level in `model.options.reasoningLevel`. An explicit model without a requested level uses the model's advertised default. The selected model's identity is verified during configuration and subscription.
 
-When `--model` is omitted, both runtimes keep the model ZCode chooses for the new or resumed session. If the caller requests only effort, `session/create` includes an initial `thoughtLevel` hint and `session/setThoughtLevel` applies the effort to that model. The client checks reported effort from the response and subscription, including `settings.thoughtLevel.current`. Omitted optional metadata does not establish a verified setting. Existing invocations may still pass `--preserve-default-model`.
+When `--model` is omitted, `herdr-zcode` keeps the model ZCode chooses for the new or resumed session. If the caller requests only effort, `session/create` includes an initial `thoughtLevel` hint and `session/setThoughtLevel` applies the effort to that model. The client checks reported effort from the response and subscription, including `settings.thoughtLevel.current`. Omitted optional metadata does not establish a verified setting. Existing invocations may still pass `--preserve-default-model`.
 
 New-session flags map to `toolAllowlist`, `toolDenylist`, `mcpServers`, `titleGenerationEnabled`, `offPeakToolEnabled`, `dynamicWorkflowEnabled`, `additionalDirectories`, and `persistence` in `session/create`. Omitted fields stay absent and an explicitly empty tool list stays empty. Up to 256 additional directories resolve relative to the final `--cwd`. Combining these flags with `--resume` is rejected before startup.
 
@@ -84,7 +83,7 @@ The wrapper validates the credential file and selects the provider from the bund
 
 Projected mode uses a private temporary app state directory and a personal catalog path inside it. The child inherits the caller's `TMPDIR`, while its home and ZCode data locations point to the private state directory. The wrapper removes that state after the app-server exits or a startup failure stops the launch. Native Desktop account and Keychain state are outside the projected session.
 
-`--catalog-file <path>` selects an explicit catalog for `--auth-file` in either runtime, including with `--skip-desktop-inspect`. Relative paths resolve against `--cwd`. Use a single-linked regular file from 1 byte through 4 MiB, owned by the invoking user, with group and other write bits clear. Mode `0644` is valid. The strict UTF-8 JSON must declare schema version 1, a positive revision, model rules, and one valid Coding Plan rule for the projected provider. Its API type and full HTTPS base URL must match the bundled provider rule exactly. An invalid explicit catalog stops launch with `catalog_invalid`. Noninteractive Core reports that diagnostic as `error`.
+`--catalog-file <path>` selects an explicit catalog for `--auth-file`, including with `--skip-desktop-inspect`. Relative paths resolve against `--cwd`. Use a single-linked regular file from 1 byte through 4 MiB, owned by the invoking user, with group and other write bits clear. Mode `0644` is valid. The strict UTF-8 JSON must declare schema version 1, a positive revision, model rules, and one valid Coding Plan rule for the projected provider. Its API type and full HTTPS base URL must match the bundled provider rule exactly. An invalid explicit catalog stops launch with `catalog_invalid`. Noninteractive Core reports that diagnostic as `error`.
 
 The account overlay uses the parsed catalog and binds its revision to the same absolute path used by the app-server. By default the wrapper writes the validated bytes to the private runtime directory. With `--no-copy-catalog`, it checks the original path and file metadata again before spawn. Keep that input and its path stable for the lifetime of the app-server. When a fresh projected session omits the model and effort, ZCode supplies both defaults. An effort-only request retains the server-selected model. Noninteractive Core stops before delivering a prompt when the requested effort conflicts with a report or neither the configuration RPC nor the subscription confirms it.
 
@@ -110,31 +109,30 @@ Permission options come from the server. `/allow <id>` selects only an advertise
 
 One controller owns the current session and turn, pending interactions, and known active background work. Ignore foreign sessions and correlate terminal events with the submitted turn when IDs exist. Native child events must not complete the parent turn.
 
-`AppServerController.status()` describes the session and turn with `starting`, `idle`, `working`, `done`, `blocked`, `error`, or `unknown`. A `blocked` status identifies a pending permission or question, or a classified failure. Pending interactions take precedence over active work and the last turn outcome. A new turn clears that outcome. The `tui` runtime projects the snapshot into the existing `controller.state()` and reporter contract. A finished turn, including a failed turn with the session still accepting input, returns the TUI to `idle`.
+`AppServerController.status()` describes the session and turn with `starting`, `idle`, `working`, `done`, `blocked`, `error`, or `unknown`. A `blocked` status identifies a pending permission or question, or a classified failure. Pending interactions take precedence over active work and the last turn outcome. A new turn clears that outcome. `controller.state()` (via `mapCanonicalToLegacyState` in `lib/runtime-profile.mjs`) projects the snapshot for interactive `/status` state display, returning `idle` as input-ready after a finished turn (including a failed turn with the session still accepting input).
 
-An explicit RPC rejection retains its terminal failure status while the TUI reports `unknown` during teardown. An ambiguous transport failure reports `unknown` in both views.
+An explicit RPC rejection retains its terminal failure status while `controller.state()` reports `unknown` during teardown. An ambiguous transport failure reports `unknown` in both views.
 
 A newer authoritative permission snapshot removes obsolete snapshot-only registrations. A delayed snapshot must not remove a request observed through a live event or reverse RPC. Missing snapshot fields are not empty lists, and an unanswered bootstrap registration without a response channel must not keep the client blocked.
 
 Redaction spans output chunks, including credentials split across model deltas. Buffer only suffixes that may match a known credential; flush ordinary text on completion or shutdown and add refreshed credentials to the redaction set. Never print raw authentication exchanges, cookies, headers, stacks, or complete provider error objects.
 
-Each wrapper owns one app-server and a reporter resolved from `--runtime` (`tui` or `core`; `--runtime auto` is rejected) or, when omitted, from the environment: non-blank `HC_TERMINAL_ID` with `HERDR_ENV !== '1'` selects `core`, and all other cases select `tui`. Inside `herdr-core`, callers that capture raw stdout or require legacy TUI teardown must pass `--runtime tui` explicitly because automatic `core` selection writes OSC 7501 frames to stdout even without a TTY, fails `--non-interactive` startup when an explicit reasoning effort is unconfirmed, keeps startup `auth`/`quota`/`rate_limit` blocks observable for up to five seconds, and skips session shutdown RPCs on `SIGHUP`/`SIGTERM`. The `tui` reporter uses `HERDR_ENV`, `HERDR_PANE_ID`, `HERDR_BIN_PATH`, and `HERDR_SOCKET_PATH`. It coalesces updates with ordered sequence numbers, short timeouts, and backoff. The `core` reporter writes OSC 7501 to stdout for herdr-core (`hc >= 0.1.20`, calibrated against `hc 0.1.23`; live certification recorded separately). Frames carry a fixed state and, when blocked, an allowlisted kind. A ready session emits `idle`, successful work emits `done`, and a failed turn emits `blocked` or `error`. Startup and ambiguous transport states do not emit frames. With `--non-interactive`, Core does report a classified startup failure. Startup auth, quota, and rate-limit blocks remain observable for up to five seconds or until interrupted.
+Each wrapper owns one app-server and the `core` OSC 7501 reporter (`RUNTIMES = ['core']`). `--runtime` is optional: omitting it defaults unconditionally to `core` regardless of `HC_TERMINAL_ID` or `HERDR_ENV`, explicit `--runtime core` is accepted, and `--runtime tui`, `--runtime auto`, or unknown values fail closed with exit code `1` (`Use runtime core`) before spawning `ZCode`. `lib/desktop-runtime.mjs` continues stripping both `HC_*` and `HERDR_*` routing and legacy bridge credentials from the child app-server environment. The `core` reporter writes OSC 7501 frames to stdout even without a TTY for `herdr-core` (`hc >= 0.1.20`, calibrated against `hc 0.1.23`; live certification recorded separately). Frames carry a fixed state and, when blocked, an allowlisted kind. A ready session emits `idle`, successful work emits `done`, and a failed turn emits `blocked` or `error`. Startup and ambiguous transport states do not emit frames. With `--non-interactive`, Core fails startup when an explicit reasoning effort is unconfirmed and reports classified startup failures. Startup auth, quota, and rate-limit blocks remain observable for up to five seconds or until interrupted.
 
-On normal exit, decline unresolved requests, stop and close the session, await owned-process termination, then release the reporter. TUI starts an isolated Unix process group. Core keeps the app-server in its terminal's process group and session. On `SIGHUP` or `SIGTERM`, Core skips RPC shutdown and terminates the direct app-server with bounded escalation. The outer supervisor owns terminal-wide cleanup. A timeout leaves cancellation unconfirmed, and leader-process exit alone does not establish descendant exit.
+On normal exit, decline unresolved requests, stop and close the session, await owned-process termination, then release the reporter. Core keeps the app-server in its terminal's process group and session (`detached: false`). On `SIGHUP` or `SIGTERM`, Core skips RPC shutdown and terminates the direct app-server with bounded escalation (`fastTeardown: true`, `< 150ms`). The outer supervisor owns terminal-wide cleanup. A timeout leaves cancellation unconfirmed, and leader-process exit alone does not establish descendant exit.
 
 ## Testing changes
 
 Run `make test` (`test-prepare` -> `test-unit` -> `test-int` -> `test-e2e`) for everyday changes to transport, controllers, account handling, or reporting, `make test-deploy` for dirty-worktree-safe tarball installation parity, runtime fingerprinting, and negative mutation sentinels, and `make test-release` for double-pack reproducibility and multi-session signal/crash soak (all wrapped in [`.gaori/tester.yaml`](../.gaori/tester.yaml) and documented in [`TESTING.md`](../TESTING.md)). Use `TEST_TMP_ROOT` to select a writable scratch root when needed; failed tests preserve their scratch path out of worktree for inspection.
 
-Live checks are separate and use real services. Account and Herdr/model checks consume account usage. Run only the checks relevant to an explicitly authorized integration test:
+Live checks are separate and use real services. Account and `herdr-core`/model checks consume account usage. Run only the checks relevant to an explicitly authorized integration test:
 
 ```sh
 ./dev npm run test:live-account
-./dev npm run test:live-reporter
-./dev npm run test:live-herdr -- --scenario basic
+./dev npm run test:live-herdr-core
 ```
 
-Other Herdr/model scenarios are `permissions`, `subagent`, `question`, `cancel`, `multiline`, `resume`, and `coding`. Set `HERDR_TEST_BIN` if Herdr is not installed at `~/.local/bin/herdr`. Live drivers create disposable named sessions and test-owned directories; never substitute an existing user session. Remove only test-owned resources.
+Live drivers create disposable named sessions and test-owned directories; never substitute an existing user session. Remove only test-owned resources.
 
 Distinguish offline simulation, real Herdr reporting, and completed model execution when reporting results. Request acceptance alone is not a completed model turn; provider or quota errors are failures or blockers. See the [Herdr guide](../HERDR.md) for coordinator and evaluator responsibilities.
 
