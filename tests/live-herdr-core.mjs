@@ -166,10 +166,11 @@ async function prepareInstalledInputs(binary, root, bundle, auth, version, optio
       return JSON.parse(stdout);
     } catch { throw new CheckFailure('Installed companion CLI did not return a successful JSON result'); }
   };
+  const expectedVersion = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
   const metadata = await execInstalled(['--version', '--json']);
-  check(metadata.version === '0.2.0' && Array.isArray(metadata.capabilities) &&
+  check(metadata.version === expectedVersion && Array.isArray(metadata.capabilities) &&
     ['core', 'osc7501', 'catalogFile', 'prepareIsolated', 'checkDesktop'].every(name => metadata.capabilities.includes(name)),
-    'Installed companion CLI does not advertise the expected 0.2.0 capabilities');
+    `Installed companion CLI does not advertise the expected ${expectedVersion} capabilities`);
   const before = await desktopDigests(home, version);
   const receipt = await execInstalled(['prepare-isolated', '--out-dir', root, '--app-bundle', bundle]);
   const catalog = join(root, 'catalog.json');
