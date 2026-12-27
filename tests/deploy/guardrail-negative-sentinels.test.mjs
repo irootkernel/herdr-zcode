@@ -55,9 +55,9 @@ Strict ESM and process exit checks.
 
 const validGaoriConfig = `version: 2
 commands:
-  full:
+  base:
     command: ["make", "test"]
-    tags: [full, make]
+    tags: [base, make]
     parser: generic
     timeout_sec: 900
   prepare:
@@ -191,14 +191,18 @@ test('negative mutation sentinels fail closed across Makefile, .gitignore, packa
       const path = join(dir, 'TESTING.md');
       await writeFile(path, (await readFile(path, 'utf8')).replace('## Gaori Mapping', '## Custom Mapping'));
     }, /missing required section "## Gaori Mapping"/],
-    ['full timeout smaller than stage sum in .gaori/tester.yaml', async dir => {
+    ['base timeout smaller than stage sum in .gaori/tester.yaml', async dir => {
       const path = join(dir, '.gaori/tester.yaml');
       await writeFile(path, (await readFile(path, 'utf8')).replace('timeout_sec: 900', 'timeout_sec: 500'));
-    }, /timeout_sec\(full\)=500 must be >= sum/],
-    ['release timeout smaller than full+deploy+test-release in .gaori/tester.yaml', async dir => {
+    }, /timeout_sec\(base\)=500 must be >= sum/],
+    ['release timeout smaller than base+deploy+test-release in .gaori/tester.yaml', async dir => {
       const path = join(dir, '.gaori/tester.yaml');
       await writeFile(path, (await readFile(path, 'utf8')).replace('timeout_sec: 2700', 'timeout_sec: 2000'));
-    }, /timeout_sec\(release\)=2000 must be >= full\+deploy\+test-release/],
+    }, /timeout_sec\(release\)=2000 must be >= base\+deploy\+test-release/],
+    ['prohibited full command ID in .gaori/tester.yaml', async dir => {
+      const path = join(dir, '.gaori/tester.yaml');
+      await writeFile(path, (await readFile(path, 'utf8')).replace('  base:\n', '  full:\n'));
+    }, /prohibited command ID: full/],
     ['prohibited integration command ID in .gaori/tester.yaml', async dir => {
       const path = join(dir, '.gaori/tester.yaml');
       await writeFile(path, (await readFile(path, 'utf8')).replace('  int:\n', '  integration:\n'));

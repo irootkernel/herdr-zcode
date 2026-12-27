@@ -347,7 +347,7 @@ function verifyGaoriAndTesting(repoRoot, makefileTargets) {
   if (version !== 2) throw new Error(`.gaori/tester.yaml must declare version: 2; got ${version}`);
   if (redactionPatterns < 1) throw new Error('.gaori/tester.yaml must declare at least one redaction pattern');
 
-  const forbiddenIds = ['offline', 'online', 'test-offline', 'test-online', 'integration', 'dist', 'dist-patch'];
+  const forbiddenIds = ['full', 'offline', 'online', 'test-offline', 'test-online', 'integration', 'dist', 'dist-patch'];
   for (const id of commands.keys()) {
     if (forbiddenIds.includes(id) || id.startsWith('dist')) {
       throw new Error(`.gaori/tester.yaml contains prohibited command ID: ${id}`);
@@ -355,7 +355,7 @@ function verifyGaoriAndTesting(repoRoot, makefileTargets) {
   }
 
   const expectedMap = new Map([
-    ['full', 'test'],
+    ['base', 'test'],
     ['prepare', 'test-prepare'],
     ['unit', 'test-unit'],
     ['int', 'test-int'],
@@ -380,16 +380,16 @@ function verifyGaoriAndTesting(repoRoot, makefileTargets) {
     }
   }
 
-  const fullTimeout = commands.get('full').timeout_sec;
+  const baseTimeout = commands.get('base').timeout_sec;
   const stageSum = ['prepare', 'unit', 'int', 'e2e']
     .reduce((sum, id) => sum + commands.get(id).timeout_sec, 0);
-  if (fullTimeout < stageSum) {
-    throw new Error(`.gaori/tester.yaml timeout_sec(full)=${fullTimeout} must be >= sum(prepare,unit,int,e2e)=${stageSum}`);
+  if (baseTimeout < stageSum) {
+    throw new Error(`.gaori/tester.yaml timeout_sec(base)=${baseTimeout} must be >= sum(prepare,unit,int,e2e)=${stageSum}`);
   }
   const releaseTimeout = commands.get('release').timeout_sec;
-  const releaseChildrenSum = fullTimeout + commands.get('deploy').timeout_sec + commands.get('test-release').timeout_sec;
+  const releaseChildrenSum = baseTimeout + commands.get('deploy').timeout_sec + commands.get('test-release').timeout_sec;
   if (releaseTimeout < releaseChildrenSum) {
-    throw new Error(`.gaori/tester.yaml timeout_sec(release)=${releaseTimeout} must be >= full+deploy+test-release=${releaseChildrenSum}`);
+    throw new Error(`.gaori/tester.yaml timeout_sec(release)=${releaseTimeout} must be >= base+deploy+test-release=${releaseChildrenSum}`);
   }
 }
 

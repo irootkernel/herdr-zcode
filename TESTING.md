@@ -72,7 +72,7 @@ Tracked [`.gaori/tester.yaml`](.gaori/tester.yaml) (`version: 2`) wraps root Mak
 
 | Gaori ID | Wrapped Command | Output Format | Parser | `timeout_sec` |
 | --- | --- | --- | --- | --- |
-| `full` | `["make", "test"]` | Mixed `prepare` + 3 `node:test` stages | `generic` | `900` (`>= 120 + 180 + 300 + 300`) |
+| `base` | `["make", "test"]` | Mixed `prepare` + 3 `node:test` stages | `generic` | `900` (`>= 120 + 180 + 300 + 300`) |
 | `prepare` | `["make", "test-prepare"]` | Plain diagnostic + `git diff --check` | `generic` | `120` |
 | `unit` | `["make", "test-unit"]` | Single `node:test` stream | `node-test` | `180` |
 | `int` | `["make", "test-int"]` | Single `node:test` stream | `node-test` | `300` |
