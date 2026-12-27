@@ -1031,3 +1031,23 @@ test('single-line bracketed commands wait for Enter and remain responsive during
   assert.equal(app.output().match(/\[turn completed/g)?.length, 1);
   assert.ok(app.output().includes('\x1b[?2004l'));
 });
+
+test('readline Ctrl-C clears a partial tty draft under TERM=dumb and keeps input usable', async () => {
+  const previousTerm = process.env.TERM;
+  process.env.TERM = 'dumb';
+  try {
+    const app = launchTTY('after\ndumb\n');
+    app.input.write('hang\r'); await app.wait('Type /help');
+    app.input.write('\x1b[200~discard\n/exit\npartial\x03');
+    await app.wait('Stop requested');
+    app.input.write('/status\r/help\r'); await app.wait('State: idle');
+    assert.match(app.output(), /Prompt text queues a turn/);
+    app.input.end('\x1b[200~after\ndumb\n\x1b[201~\r');
+    assert.equal(await app.done, 0); assert.match(app.output(), /Reply 2/);
+    assert.equal(app.output().match(/\[turn completed/g)?.length, 2);
+    assert.ok(app.output().includes('\x1b[?2004l'));
+  } finally {
+    if (previousTerm === undefined) delete process.env.TERM;
+    else process.env.TERM = previousTerm;
+  }
+});

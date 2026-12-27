@@ -10,8 +10,12 @@
 ### Changed
 
 - Unify `herdr-zcode` unconditionally on the single `herdr-core` OSC 7501 runtime (`hc >= 0.1.20`) with fast non-detached teardown, accepting optional `--runtime core` and reporting `runtimes: ["core"]` in `--version --json`.
-- Raise the minimum supported ZCode Desktop version to `4.2.1` and set the default Coding Plan model to `account:zai-individual-coding-plan/GLM-5.4`.
+- Raise the minimum supported ZCode Desktop version to `4.2.1` and set the library default Coding Plan model (`DEFAULT_MODEL`) to `account:zai-individual-coding-plan/GLM-5.4` while keeping CLI runs without `--model` on ZCode Desktop's selection.
 - Shrink the shipped companion runtime layout after removing the legacy TUI reporter, requiring downstream Mulgae companion digest updates before replacing an installed binary.
+
+### Fixed
+
+- Clear partial interactive input drafts on Ctrl-C even when `TERM=dumb` disables `readline` line-editing shortcuts.
 
 ### Removed
 

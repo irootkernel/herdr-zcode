@@ -267,6 +267,7 @@ Interactive input accepts /help and /exit. EOF drains queued work. Ctrl-C stops 
     if (!eof && rl.terminal) {
       rl.write(null, { ctrl: true, name: 'a' });
       rl.write(null, { ctrl: true, name: 'k' });
+      if (rl.line || rl.cursor) { rl.line = ''; rl.cursor = 0; }
       write('\n');
     }
     if (controller && !controller.closing && (controller.current || controller.sending || controller.stopping || controller.interactions.size || controller.background.size)) void controller.stop();
